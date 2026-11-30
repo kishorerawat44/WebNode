@@ -9,7 +9,10 @@ describe('document factory', () => {
     const doc = createEmptyProject('Test Site');
     expect(doc.meta.name).toBe('Test Site');
     expect(doc.meta.schemaVersion).toBe(DOCUMENT_SCHEMA_VERSION);
-    expect(doc.website.sections).toEqual([]);
+    expect(doc.website.pages).toHaveLength(1);
+    expect(doc.website.pages[0].elements).toEqual([]);
+    expect(doc.assets).toEqual([]);
+    expect(doc.nodeGraph.comments).toEqual([]);
     expect(doc.scene.objects).toEqual([]);
     expect(doc.animations.tracks).toEqual([]);
     expect(doc.effects.instances).toEqual([]);
@@ -100,6 +103,7 @@ describe('migration', () => {
     const migrated = migrateDocument(partial as never);
     expect(migrated.scene.objects).toHaveLength(1);
     expect(migrated.scene.objects[0].position).toEqual({ x: 1, y: 2, z: 3 });
+    expect(migrated.scene.objects[0].kind).toBe('mesh');
     expect(migrated.scene.environment.exposure).toBe(2);
   });
 

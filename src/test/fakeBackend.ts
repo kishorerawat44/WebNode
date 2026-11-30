@@ -7,6 +7,7 @@
  * and the removal mode are controlled per test.
  */
 import { deserializeDocument, serializeDocument } from '../core/document/serialize';
+import { countElements } from '../core/document/queries';
 import type { ProjectDocument } from '../core/document/types';
 import { PersistenceError } from '../core/persistence/errors';
 import type {
@@ -96,7 +97,7 @@ export function createFakeBackend(
             modified: doc.meta.updatedAt,
             counts: {
               objects: doc.scene.objects.length,
-              sections: doc.website.sections.length,
+              elements: countElements(doc),
               nodes: doc.nodeGraph.nodes.length,
             },
           };

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { documentContentKey, resetDocumentStoreForTests, useDocumentStore } from './documentStore';
 import type { ProjectRef } from '../persistence/types';
 import { PersistenceError } from '../persistence/errors';
-import type { WebsiteSection } from '../document/types';
-import { createEmptyProject } from '../document/factory';
+import { createElement, createEmptyProject } from '../document/factory';
+import type { ProjectDocument, WebElement } from '../document/types';
 import { createFakeBackend, type FakeBackend } from '../../test/fakeBackend';
 
 let backend: FakeBackend;
@@ -14,28 +14,13 @@ vi.mock('../persistence/backend', () => ({
 
 const state = () => useDocumentStore.getState();
 
-function section(id: string): WebsiteSection {
-  return {
-    id,
-    type: 'container',
-    children: [],
-    content: {},
-    layout: {
-      mode: 'flow',
-      direction: 'column',
-      wrap: false,
-      padding: { top: 0, right: 0, bottom: 0, left: 0 },
-      margin: { top: 0, right: 0, bottom: 0, left: 0 },
-      gap: 0,
-      alignItems: 'stretch',
-      justifyContent: 'start',
-      width: 'full',
-      height: 'auto',
-      visible: true,
-      locked: false,
-    },
-    responsive: { overrides: {} },
-  };
+function pushElement(doc: ProjectDocument, el: WebElement) {
+  doc.website.pages[0].elements.push(el);
+  doc.website.pages[0].root.push(el.id);
+}
+
+function section(id: string) {
+  return createElement('section', id);
 }
 
 describe('documentStore', () => {
@@ -126,18 +111,18 @@ describe('documentStore', () => {
     it('updateDocument mutates the document, marks dirty, and is undoable', async () => {
       await state().createProject('Editable');
       state().updateDocument((doc) => {
-        doc.website.sections.push(section('sec1'));
+        pushElement(doc, section('sec1'));
       });
-      expect(state().document?.website.sections).toHaveLength(1);
+      expect(state().document?.website.pages[0].elements).toHaveLength(1);
       expect(state().dirty).toBe(true);
       expect(state().canUndo).toBe(true);
 
       state().undo();
-      expect(state().document?.website.sections).toHaveLength(0);
+      expect(state().document?.website.pages[0].elements).toHaveLength(0);
       expect(state().canRedo).toBe(true);
 
       state().redo();
-      expect(state().document?.website.sections).toHaveLength(1);
+      expect(state().document?.website.pages[0].elements).toHaveLength(1);
     });
 
     it('a no-op edit creates no history entry and does not mark dirty', async () => {
@@ -247,14 +232,14 @@ describe('documentStore', () => {
     it('adds no history entry, and undo cannot resurrect the old name', async () => {
       await state().createProject('Original');
       state().updateDocument((doc) => {
-        doc.website.sections.push(section('s1'));
+        pushElement(doc, section('s1'));
       });
       backend.nextPickSave = { id: 'copy-ref', name: 'Copy' };
       await state().saveProjectAs('Copy');
 
       // One undo entry (the section edit) — Save As did not add one.
       state().undo();
-      expect(state().document?.website.sections).toHaveLength(0);
+      expect(state().document?.website.pages[0].elements).toHaveLength(0);
       expect(state().document?.meta.name).toBe('Copy');
       expect(state().canUndo).toBe(false);
       state().redo();

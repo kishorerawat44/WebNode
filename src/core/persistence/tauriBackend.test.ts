@@ -170,7 +170,7 @@ describe('tauriBackend (Rust commands via mockIPC)', () => {
     ];
     const list = await tauriBackend.listProjects();
     expect(list.map((p) => p.name)).toEqual(['Good', 'Gone']);
-    expect(list[0].counts).toEqual({ objects: 0, sections: 0, nodes: 0 });
+    expect(list[0].counts).toEqual({ objects: 0, elements: 0, nodes: 0 });
     expect(list[1].counts).toBeNull();
     expect(list[1].unavailableReason).toMatch(/could not be found/);
   });

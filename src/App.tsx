@@ -3,6 +3,8 @@ import { SettingsDialog } from './shell/SettingsDialog';
 import { FileDialogs } from './shell/FileDialogs';
 import { useShortcuts } from './core/shortcuts/useShortcuts';
 import { useCloseGuard } from './core/files/useCloseGuard';
+import { useEffect } from 'react';
+import { installStoreSync } from './core/store/sync';
 
 /**
  * NODEWEB application root. Wires global keyboard shortcuts and the
@@ -12,6 +14,7 @@ import { useCloseGuard } from './core/files/useCloseGuard';
 export function App() {
   useShortcuts();
   useCloseGuard();
+  useEffect(() => installStoreSync(), []);
 
   return (
     <>

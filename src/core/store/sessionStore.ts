@@ -63,8 +63,10 @@ function loadDensity(): Density {
 interface SessionStoreState {
   /** Active main workspace. */
   workspace: WorkspaceId;
-  /** Shared selection model (one selection across all panels). */
+  /** Shared selection model (one selection across all panels): the primary item. */
   selection: Selection | null;
+  /** Every selected id (same kind as `selection`); the primary is included. */
+  selected: string[];
   /** Active tab of the right dock. */
   rightDockTab: 'properties' | 'outline' | 'assets';
   /** Left rail collapsed to icon-only. */
@@ -78,6 +80,10 @@ interface SessionStoreState {
 
   setWorkspace: (workspace: WorkspaceId) => void;
   select: (selection: Selection | null) => void;
+  /** Shift/Ctrl-click: add or remove an item of the same kind (another kind replaces). */
+  toggleSelect: (selection: Selection) => void;
+  /** Replace the selection with several ids of one kind (box select, select all). */
+  selectMany: (kind: SelectionKind, ids: string[]) => void;
   setRightDockTab: (tab: 'properties' | 'outline' | 'assets') => void;
   toggleLeftRail: () => void;
   setDensity: (density: Density) => void;
@@ -90,6 +96,7 @@ interface SessionStoreState {
 export const useSessionStore = create<SessionStoreState>((set, get) => ({
   workspace: 'dashboard',
   selection: null,
+  selected: [],
   rightDockTab: 'properties',
   leftRailCollapsed: false,
   density: loadDensity(),
@@ -97,7 +104,24 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
   fileDialog: null,
 
   setWorkspace: (workspace) => set({ workspace }),
-  select: (selection) => set({ selection }),
+  select: (selection) => set({ selection, selected: selection ? [selection.id] : [] }),
+  toggleSelect: (item) => {
+    const { selection, selected } = get();
+    if (!selection || selection.kind !== item.kind) {
+      set({ selection: item, selected: [item.id] });
+      return;
+    }
+    if (selected.includes(item.id)) {
+      const rest = selected.filter((id) => id !== item.id);
+      set({ selected: rest, selection: rest.length ? { kind: item.kind, id: rest[rest.length - 1] } : null });
+    } else {
+      set({ selected: [...selected, item.id], selection: item });
+    }
+  },
+  selectMany: (kind, ids) => {
+    const unique = [...new Set(ids)];
+    set({ selected: unique, selection: unique.length ? { kind, id: unique[unique.length - 1] } : null });
+  },
   setRightDockTab: (rightDockTab) => set({ rightDockTab }),
   toggleLeftRail: () => set({ leftRailCollapsed: !get().leftRailCollapsed }),
   setDensity: (density) => {

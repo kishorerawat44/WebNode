@@ -1,5 +1,6 @@
 import { Box, Layers, Workflow } from 'lucide-react';
 import { useDocumentStore } from '../../core/store/documentStore';
+import { countElements } from '../../core/document/queries';
 
 /**
  * Outline panel (§4.1) — the document's structure tree (page → sections,
@@ -10,11 +11,11 @@ import { useDocumentStore } from '../../core/store/documentStore';
 export function OutlinePanel() {
   const document = useDocumentStore((s) => s.document);
 
-  const sections = document?.website.sections ?? [];
+  const elementCount = document ? countElements(document) : 0;
   const objects = document?.scene.objects ?? [];
   const nodes = document?.nodeGraph.nodes ?? [];
 
-  const isEmpty = sections.length === 0 && objects.length === 0 && nodes.length === 0;
+  const isEmpty = elementCount === 0 && objects.length === 0 && nodes.length === 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -28,7 +29,7 @@ export function OutlinePanel() {
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
-            <TreeRow icon={<Layers size={14} />} label="Website sections" count={sections.length} empty="No sections yet" />
+            <TreeRow icon={<Layers size={14} />} label="Website elements" count={elementCount} empty="No elements yet" />
             <TreeRow icon={<Box size={14} />} label="Scene objects" count={objects.length} empty="No objects yet" />
             <TreeRow icon={<Workflow size={14} />} label="Node graph" count={nodes.length} empty="No nodes yet" />
           </ul>

@@ -132,10 +132,10 @@ describe('Dashboard', () => {
 
   it('labels counts with the real document collections', async () => {
     const doc = createEmptyProject('Counted');
-    doc.nodeGraph.nodes.push({ id: 'n', type: 'x', category: 'logic', params: {}, position: { x: 0, y: 0 }, collapsed: false });
+    doc.nodeGraph.nodes.push({ id: 'n', type: 'x', typeVersion: 1, category: 'logic', params: {}, position: { x: 0, y: 0 }, collapsed: false });
     backend.put({ id: 'c', name: 'Counted' }, doc);
     renderDashboard();
-    expect(await screen.findByTestId('project-counts')).toHaveTextContent('0 objects · 0 sections · 1 node');
+    expect(await screen.findByTestId('project-counts')).toHaveTextContent('0 objects · 0 elements · 1 node');
     expect(screen.queryByText(/scenes/)).not.toBeInTheDocument();
   });
 

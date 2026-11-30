@@ -1,18 +1,20 @@
 /**
- * Document model — the single source of truth (docs/ARCHITECTURE.md §4).
+ * Document model — the single source of truth (docs/ARCHITECTURE.md §4,
+ * docs/PROJECT_FORMAT.md).
  *
- * A project is one serializable document. All state (website structure,
- * 3D scene, animations, effects, node graph) lives here and flows through
- * it. This module is plain serializable data with no dependencies on any
- * other module — nothing imports into it.
+ * A project is one serializable document: website pages and elements, the
+ * 3D scene (unified objects with materials, lights and cameras), asset
+ * metadata, the animation timeline, effects, the node graph and export
+ * settings. Binary asset data is NOT stored here (it would bloat every
+ * undo snapshot) — see src/core/assets/assetStore.ts.
  *
  * The schema is versioned (TD-014a); loading older documents applies
- * migrations (see migration.ts). UI state (selection, panel layout) is
- * session state and never lives here.
+ * migrations (migration.ts). UI state (selection, panels, editor camera,
+ * tools) is session state and never lives here (D5).
  */
 
 /** Schema version of the document model written by this build. */
-export const DOCUMENT_SCHEMA_VERSION = 1 as const;
+export const DOCUMENT_SCHEMA_VERSION = 2 as const;
 
 /** File extension for NODEWEB project files. */
 export const PROJECT_FILE_EXTENSION = 'nodeweb.json';
@@ -30,153 +32,278 @@ export interface DocumentMeta {
   updatedAt: number;
   /** Application that last wrote the file. */
   createdBy: string;
+  /** Schema version the project was originally migrated from (absent = created as v2). */
+  migratedFrom?: number;
 }
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+/** Data that a migration could not map to a v2 field, kept verbatim (no data loss, §8). */
+export type Extra = Record<string, unknown>;
 
 /* ------------------------------------------------------------------ */
 /* Website                                                            */
 /* ------------------------------------------------------------------ */
 
-export type SectionType =
+export type BreakpointKey = 'desktop' | 'tablet' | 'mobile';
+export const BREAKPOINTS: readonly BreakpointKey[] = ['desktop', 'tablet', 'mobile'];
+/** Max viewport width (px) of each non-desktop breakpoint. */
+export const BREAKPOINT_WIDTHS: Readonly<Record<BreakpointKey, number>> = { desktop: 1280, tablet: 834, mobile: 390 };
+
+export type ElementType =
+  | 'section'
   | 'container'
+  | 'heading'
   | 'text'
   | 'image'
-  | 'video'
   | 'button'
+  | 'link'
   | 'navigation'
-  | 'portfolio-grid'
-  | 'form'
-  | 'footer'
-  | '3d-section';
+  | 'card'
+  | 'scene3d'
+  | 'video'
+  | 'spacer';
 
-export type BreakpointKey = 'desktop' | 'tablet' | 'mobile';
+/**
+ * Element style. Keys are a whitelist of CSS properties (see
+ * src/website/styleKeys.ts); values are CSS values as strings.
+ */
+export type ElementStyle = Partial<Record<string, string>>;
 
-export interface ResponsiveValues {
-  /** Per-breakpoint override values; absent = inherit from desktop. */
-  overrides: Partial<Record<BreakpointKey, Record<string, string>>>;
-}
-
-export interface SectionLayout {
-  /** Layout mode: flow / flex / grid (§5.2.1). */
-  mode: 'flow' | 'flex' | 'grid';
-  /** Flex/grid direction controls. */
-  direction: 'row' | 'column';
-  wrap: boolean;
-  /** Spacing (px). */
-  padding: { top: number; right: number; bottom: number; left: number };
-  margin: { top: number; right: number; bottom: number; left: number };
-  gap: number;
-  /** Alignment. */
-  alignItems: 'start' | 'center' | 'end' | 'stretch';
-  justifyContent: 'start' | 'center' | 'end' | 'between';
-  /** Sizing. */
-  width: 'auto' | 'full' | number;
-  height: 'auto' | 'full' | number;
-  /** Visibility toggle (§5.2.1 hierarchy controls). */
+export interface WebElement {
+  id: string;
+  name: string;
+  type: ElementType;
+  /** Ordered child element ids (containers only). */
+  children: string[];
+  /** Type-specific content: text, href, assetId, level, alt, … */
+  props: Record<string, string | number | boolean>;
+  /** Desktop (base) style. */
+  style: ElementStyle;
+  /** Per-breakpoint overrides; absent keys inherit from the larger breakpoint. */
+  responsive: Partial<Record<'tablet' | 'mobile', ElementStyle>>;
   visible: boolean;
   locked: boolean;
+  extra?: Extra;
 }
 
-export interface WebsiteSection {
+export interface Page {
   id: string;
-  type: SectionType;
-  /** Ordered children (components/containers) within the section. */
-  children: string[];
-  content: Record<string, unknown>;
-  layout: SectionLayout;
-  responsive: ResponsiveValues;
+  name: string;
+  /** URL path segment ('' = index). */
+  slug: string;
+  title: string;
+  /** Ordered top-level element ids. */
+  root: string[];
+  /** All elements of this page (flat; tree via `root` + `children`). */
+  elements: WebElement[];
+}
+
+export interface WebsiteTheme {
+  fontFamily: string;
+  background: string;
+  text: string;
+  accent: string;
 }
 
 export interface Website {
-  /** Ordered sections (page order). */
-  sections: WebsiteSection[];
+  pages: Page[];
+  theme: WebsiteTheme;
 }
 
 /* ------------------------------------------------------------------ */
 /* 3D scene                                                           */
 /* ------------------------------------------------------------------ */
 
-export type ObjectType =
-  | 'primitive'
-  | 'model'
-  | 'group'
-  | 'camera'
-  | 'light';
+export type ObjectKind = 'mesh' | 'model' | 'group' | 'camera' | 'light' | 'text';
 
-export type LightType = 'directional' | 'point' | 'spot' | 'hemisphere';
+export type GeometryType = 'box' | 'sphere' | 'plane' | 'cylinder' | 'cone' | 'torus';
 
-export interface SceneObject {
-  id: string;
-  type: ObjectType;
-  /** Local transform (world transform composed from parent chain). */
-  position: { x: number; y: number; z: number };
-  rotation: { x: number; y: number; z: number };
-  scale: { x: number; y: number; z: number };
-  visible: boolean;
-  /** Parent object id (null = scene root). */
-  parent: string | null;
-  /** Type-specific parameters (geometry, material, light, camera). */
-  params: Record<string, unknown>;
+export interface Geometry {
+  type: GeometryType;
+  /** Geometry dimensions (width, height, depth, radius, tube, segments, …). */
+  params: Record<string, number>;
 }
 
-export interface SceneCamera {
-  id: string;
-  position: { x: number; y: number; z: number };
-  rotation: { x: number; y: number; z: number };
+export interface Material {
+  type: 'standard' | 'basic';
+  color: string;
+  metalness: number;
+  roughness: number;
+  opacity: number;
+  transparent: boolean;
+  emissive: string;
+  emissiveIntensity: number;
+  /** Image asset ids. */
+  map: string | null;
+  normalMap: string | null;
+  uvRepeat: Vec2;
+  uvOffset: Vec2;
+  wireframe: boolean;
+  doubleSided: boolean;
+}
+
+export type LightType = 'directional' | 'point' | 'spot' | 'ambient' | 'hemisphere';
+
+export interface LightProps {
+  type: LightType;
+  color: string;
+  /** Hemisphere only. */
+  groundColor: string;
+  intensity: number;
+  /** Point / spot: 0 = infinite. */
+  distance: number;
+  /** Spot: cone angle (radians) and penumbra (0..1). */
+  angle: number;
+  penumbra: number;
+  decay: number;
+}
+
+export interface CameraProps {
+  projection: 'perspective' | 'orthographic';
   fov: number;
   near: number;
   far: number;
-  active: boolean;
+  /** Orthographic zoom. */
+  zoom: number;
 }
 
-export interface SceneLight {
+export interface ModelProps {
+  assetId: string;
+  /** Name of the GLB animation clip to play (null = none). */
+  animation: string | null;
+}
+
+export interface TextProps {
+  content: string;
+  size: number;
+}
+
+export interface SceneObject {
   id: string;
-  type: LightType;
-  position: { x: number; y: number; z: number };
-  color: string;
-  intensity: number;
+  name: string;
+  kind: ObjectKind;
+  /** Parent object id (null = scene root). Order = array order. */
+  parent: string | null;
+  /** Local transform; rotation in radians (XYZ Euler). */
+  position: Vec3;
+  rotation: Vec3;
+  scale: Vec3;
+  visible: boolean;
+  locked: boolean;
   castShadow: boolean;
+  receiveShadow: boolean;
+  geometry?: Geometry;
+  material?: Material;
+  light?: LightProps;
+  camera?: CameraProps;
+  model?: ModelProps;
+  text?: TextProps;
+  extra?: Extra;
 }
 
 export interface Environment {
-  /** HDR environment preset name or asset id. */
+  /** Scene background colour. */
+  background: string;
+  /** Lighting preset name (informational). */
   preset: string;
   exposure: number;
   toneMapping: string;
+  fog: { color: string; near: number; far: number } | null;
 }
 
 export interface Scene {
   objects: SceneObject[];
-  cameras: SceneCamera[];
-  lights: SceneLight[];
+  /** Camera object used by preview / export (null = default camera). */
+  activeCameraId: string | null;
   environment: Environment;
+}
+
+/* ------------------------------------------------------------------ */
+/* Assets (metadata only)                                              */
+/* ------------------------------------------------------------------ */
+
+export type AssetKind = 'image' | 'model';
+
+export interface Asset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  mime: string;
+  /** Size in bytes. */
+  size: number;
+  /** SHA-256 of the bytes (hex); key in the binary asset store. */
+  hash: string;
+  createdAt: number;
+  width?: number;
+  height?: number;
+  /** GLB / glTF: animation clip names and node count. */
+  animations?: string[];
+  nodeCount?: number;
 }
 
 /* ------------------------------------------------------------------ */
 /* Animations                                                          */
 /* ------------------------------------------------------------------ */
 
-export type Interpolation = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+export type Interpolation =
+  | 'linear'
+  | 'ease-in'
+  | 'ease-out'
+  | 'ease-in-out'
+  | 'cubic-in'
+  | 'cubic-out'
+  | 'cubic-in-out'
+  | 'step';
+
+export const INTERPOLATIONS: readonly Interpolation[] = [
+  'linear',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'cubic-in',
+  'cubic-out',
+  'cubic-in-out',
+  'step',
+];
 
 export interface Keyframe {
   id: string;
   /** Time in seconds. */
   time: number;
   value: number;
+  /** Easing from this keyframe to the next. */
   interpolation: Interpolation;
 }
 
 export interface AnimationTrack {
   id: string;
-  /** Target object id this track animates. */
+  /** Target scene object id. */
   targetId: string;
-  /** Property path within the target (e.g. "position.x"). */
+  /** Property path within the target (e.g. "position.x", "material.opacity"). */
   property: string;
   keyframes: Keyframe[];
+  /** Disabled tracks do not animate. */
   visible: boolean;
   locked: boolean;
 }
 
 export interface Animations {
+  /** Timeline length (seconds). */
+  duration: number;
+  fps: number;
+  loop: boolean;
+  /** Play the timeline automatically in preview / export. */
+  autoplay: boolean;
   tracks: AnimationTrack[];
 }
 
@@ -197,25 +324,21 @@ export interface Effects {
 }
 
 /* ------------------------------------------------------------------ */
-/* Node graph                                                          */
+/* Node graph (Node Lab graph format + comments)                       */
 /* ------------------------------------------------------------------ */
 
-export type NodeCategory =
-  | 'input'
-  | 'd3'
-  | 'animation'
-  | 'effects'
-  | 'logic'
-  | 'output';
+export type NodeCategory = 'input' | 'd3' | 'animation' | 'effects' | 'logic' | 'output';
 
 export interface GraphNode {
   id: string;
+  /** Registered node type id (Node Lab / app node). */
   type: string;
+  typeVersion: number;
   category: NodeCategory;
-  /** Node-type parameters. */
+  /** Node-type parameters and inline input values (LD-8). */
   params: Record<string, unknown>;
   /** Position in graph-editor space (px). */
-  position: { x: number; y: number };
+  position: Vec2;
   collapsed: boolean;
 }
 
@@ -227,9 +350,33 @@ export interface GraphEdge {
   targetPort: string;
 }
 
+export interface GraphComment {
+  id: string;
+  text: string;
+  position: Vec2;
+  width: number;
+  height: number;
+  color: string;
+}
+
 export interface NodeGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  comments: GraphComment[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Export settings                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface ExportSettings {
+  siteTitle: string;
+  description: string;
+  language: string;
+  /** Include the editable project file in the static site zip. */
+  includeProjectFile: boolean;
+  /** Cap on renderer device pixel ratio in the exported site. */
+  maxPixelRatio: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -240,7 +387,9 @@ export interface ProjectDocument {
   meta: DocumentMeta;
   website: Website;
   scene: Scene;
+  assets: Asset[];
   animations: Animations;
   effects: Effects;
   nodeGraph: NodeGraph;
+  exportSettings: ExportSettings;
 }

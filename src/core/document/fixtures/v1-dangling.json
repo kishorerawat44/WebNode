@@ -1,0 +1,85 @@
+{
+  "meta": {
+    "id": "doc_dangling",
+    "schemaVersion": 1,
+    "name": "Dangling",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [
+      {
+        "id": "o1",
+        "type": "primitive",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": "ghost",
+        "params": {}
+      }
+    ],
+    "cameras": [],
+    "lights": [],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": [
+      {
+        "id": "t1",
+        "targetId": "nobody",
+        "property": "x",
+        "visible": true,
+        "locked": false,
+        "keyframes": []
+      }
+    ]
+  },
+  "effects": {
+    "instances": []
+  },
+  "nodeGraph": {
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "input.time",
+        "category": "input",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "collapsed": false
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "n1",
+        "sourcePort": "time",
+        "target": "missing",
+        "targetPort": "a"
+      }
+    ]
+  }
+}

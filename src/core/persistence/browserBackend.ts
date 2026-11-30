@@ -16,8 +16,9 @@
  * "Open…" imports a user-chosen `.nodeweb.json` file (validated before it
  * is stored); "Save As…" creates a new stored entry under a new name.
  */
-import type { ProjectDocument } from '../document/types';
+import { DOCUMENT_SCHEMA_VERSION, type ProjectDocument } from '../document/types';
 import { deserializeDocument, serializeDocument } from '../document/serialize';
+import { countElements } from '../document/queries';
 import { createId } from '../document/ids';
 import { PersistenceError, toPersistenceError } from './errors';
 import { PROJECT_FILE_SUFFIX } from './paths';
@@ -214,6 +215,18 @@ function parseStored(json: string, name: string): ProjectDocument {
   }
 }
 
+/** Id suffix of the automatic backup of an older-format project entry. */
+export const V1_BACKUP_SUFFIX = '.v1-backup';
+
+function storedSchemaVersion(json: string): number {
+  try {
+    const raw = JSON.parse(json) as { meta?: { schemaVersion?: unknown } };
+    return typeof raw.meta?.schemaVersion === 'number' ? raw.meta.schemaVersion : 0;
+  } catch {
+    return DOCUMENT_SCHEMA_VERSION;
+  }
+}
+
 /** Maximum accepted import size (matches the desktop limit). */
 export const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
 
@@ -235,11 +248,12 @@ export const browserBackend: StorageBackend = {
           const doc = deserializeDocument(entry.json);
           return {
             id: entry.ref.id,
-            name: doc.meta.name,
+            // A v1 backup keeps its labelled name so it is distinguishable from the project.
+            name: entry.ref.id.endsWith(V1_BACKUP_SUFFIX) ? entry.ref.name : doc.meta.name,
             modified: doc.meta.updatedAt,
             counts: {
               objects: doc.scene.objects.length,
-              sections: doc.website.sections.length,
+              elements: countElements(doc),
               nodes: doc.nodeGraph.nodes.length,
             },
           };
@@ -272,6 +286,15 @@ export const browserBackend: StorageBackend = {
 
   async saveProject(ref: ProjectRef, doc: ProjectDocument): Promise<void> {
     try {
+      // §8.3: before an older-format entry is overwritten with the current
+      // format, keep a copy of the original as a separate project entry.
+      const existing = await store().get(ref.id);
+      if (existing && storedSchemaVersion(existing.json) < DOCUMENT_SCHEMA_VERSION) {
+        const backupId = `${ref.id}${V1_BACKUP_SUFFIX}`;
+        if (!(await store().get(backupId))) {
+          await store().put({ ref: { id: backupId, name: `${existing.ref.name} (v1 backup)` }, json: existing.json });
+        }
+      }
       await store().put({ ref: { id: ref.id, name: doc.meta.name }, json: serializeDocument(doc) });
     } catch (error) {
       throw toPersistenceError(error);
@@ -288,10 +311,17 @@ export const browserBackend: StorageBackend = {
     if (file.size > MAX_PROJECT_BYTES) {
       throw new PersistenceError('too_large', `“${file.name}” is larger than the 64 MB project limit.`);
     }
-    // Validate before storing: corrupt files never enter storage.
-    const doc = parseStored(await readFileText(file), file.name);
+    // Validate before storing: corrupt files never enter storage. The file
+    // is stored as read (not re-serialized), so an older-format file keeps
+    // its original bytes until the first save (which writes a v1 backup).
+    const text = await readFileText(file);
+    const doc = parseStored(text, file.name);
     const ref: ProjectRef = { id: createId('proj'), name: doc.meta.name };
-    await this.saveProject(ref, doc);
+    try {
+      await store().put({ ref, json: text });
+    } catch (error) {
+      throw toPersistenceError(error);
+    }
     return ref;
   },
 

@@ -83,6 +83,7 @@ A feature is **complete** only when **all** of the following are true:
 
 ## 10. Current Status
 
+- **GATE WAIVER — NODEWEB Full Application Implementation mission (user decision, 2026-11-30):** for this mission the user explicitly **waived gate D7 and the per-phase approval gates** (§14 of `PROJECT_MASTER_PLAN.md`) and chose to implement in **roadmap order** (Foundation → Node editor → 3D → Assets → Timeline → Interactions → Website builder → Preview → Export → AI → QA) on branch `arena/73d2adff-webnode`. Rules that still apply: no merge to `main` without approval; no fake functionality; everything reported honestly. **Still owed:** native Windows / Tauri verification (`cargo test`, `pnpm tauri build`, manual checks) — the agent sandbox has no Rust toolchain or Windows. Progress: `docs/IMPLEMENTATION_PROGRESS.md`; audit: `docs/FULL_IMPLEMENTATION_AUDIT.md`. The statements below describe the state *before* this mission.
 - **Current review stage:** **Phase 4 — Milestone 4.1 (Editor Workspace Architecture & UI Planning) APPROVED by the user, 2026-11-30. Phase 4 implementation has NOT started.** It is blocked by **gate D7**: the user must complete the native Windows verification of Milestone 3.1R first.
   - Phase 1 approved/closed. Phase 2 approved/closed, and amended by the Phase 4.1 decisions (`docs/UI_UX_DESIGN.md` §4.0).
   - Phase 3 = Milestone 3.1 + Milestone 3.1R. 3.1R was merged in PR #3; its Rust/Tauri side is still unverified natively.

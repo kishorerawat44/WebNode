@@ -41,7 +41,7 @@ describe('browserBackend (memory store — jsdom has no IndexedDB)', () => {
     const list = await browserBackend.listProjects();
     expect(list).toHaveLength(1);
     expect(list[0].name).toBe('Browser Project');
-    expect(list[0].counts).toEqual({ objects: 0, sections: 0, nodes: 0 });
+    expect(list[0].counts).toEqual({ objects: 0, elements: 0, nodes: 0 });
 
     expect(await browserBackend.openProject(ref!)).toEqual(doc);
 

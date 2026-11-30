@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "id": "doc_empty",
+    "schemaVersion": 1,
+    "name": "Empty Site",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [],
+    "cameras": [],
+    "lights": [],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": []
+  },
+  "effects": {
+    "instances": []
+  },
+  "nodeGraph": {
+    "nodes": [],
+    "edges": []
+  }
+}
