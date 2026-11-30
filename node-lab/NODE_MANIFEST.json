@@ -1,0 +1,1718 @@
+{
+  "manifestVersion": 1,
+  "generatedAt": "2026-11-30T12:57:36.765Z",
+  "lab": {
+    "name": "nodeweb-node-lab",
+    "version": "0.1.0"
+  },
+  "catalogSource": "docs/NODE_SYSTEM.md §11.6–§11.8 and NODE_FACTORY_PROGRESS.md (repository root)",
+  "summary": {
+    "catalogEntries": 57,
+    "implemented": 28,
+    "complete": 28,
+    "tested": 0,
+    "testing": 0,
+    "blocked": 26,
+    "notStarted": 3,
+    "provisional": 2
+  },
+  "tests": {
+    "files": 38,
+    "total": 509,
+    "passed": 509,
+    "failed": 0,
+    "skipped": 0,
+    "success": true
+  },
+  "nodes": [
+    {
+      "id": "logic.number",
+      "name": "Number",
+      "category": "logic",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/values/Number/Number.node.ts",
+        "test": "src/nodes/values/Number/Number.test.ts",
+        "readme": "src/nodes/values/Number/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "value",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "value",
+          "control": "number",
+          "default": 0
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.vector",
+      "name": "Vector",
+      "category": "logic",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/values/Vector/Vector.node.ts",
+        "test": "src/nodes/values/Vector/Vector.test.ts",
+        "readme": "src/nodes/values/Vector/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "value",
+          "type": "vec3"
+        }
+      ],
+      "params": [
+        {
+          "id": "x",
+          "control": "number",
+          "default": 0
+        },
+        {
+          "id": "y",
+          "control": "number",
+          "default": 0
+        },
+        {
+          "id": "z",
+          "control": "number",
+          "default": 0
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.color",
+      "name": "Color",
+      "category": "logic",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/values/Color/Color.node.ts",
+        "test": "src/nodes/values/Color/Color.test.ts",
+        "readme": "src/nodes/values/Color/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "color",
+          "type": "vec4"
+        }
+      ],
+      "params": [
+        {
+          "id": "color",
+          "control": "color",
+          "default": "#ffffffff"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.math",
+      "name": "Math",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/Math/Math.node.ts",
+        "test": "src/nodes/math/Math/Math.test.ts",
+        "readme": "src/nodes/math/Math/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 21,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "b",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "op",
+          "control": "select",
+          "default": "add"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.clamp",
+      "name": "Clamp",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/Clamp/Clamp.node.ts",
+        "test": "src/nodes/math/Clamp/Clamp.test.ts",
+        "readme": "src/nodes/math/Clamp/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "value",
+          "type": "float",
+          "required": true
+        },
+        {
+          "id": "min",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "max",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "float"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "logic.mapRange",
+      "name": "Map Range",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/MapRange/MapRange.node.ts",
+        "test": "src/nodes/math/MapRange/MapRange.test.ts",
+        "readme": "src/nodes/math/MapRange/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "value",
+          "type": "float",
+          "required": true
+        },
+        {
+          "id": "fromMin",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "fromMax",
+          "type": "float",
+          "default": 1
+        },
+        {
+          "id": "toMin",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "toMax",
+          "type": "float",
+          "default": 1
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "clamp",
+          "control": "toggle",
+          "default": true
+        },
+        {
+          "id": "interpolation",
+          "control": "select",
+          "default": "linear"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.blend",
+      "name": "Blend",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/Blend/Blend.node.ts",
+        "test": "src/nodes/math/Blend/Blend.test.ts",
+        "readme": "src/nodes/math/Blend/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "param:valueType",
+          "default": 0
+        },
+        {
+          "id": "b",
+          "type": "param:valueType",
+          "default": 1
+        },
+        {
+          "id": "factor",
+          "type": "float",
+          "default": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "param:valueType"
+        }
+      ],
+      "params": [
+        {
+          "id": "valueType",
+          "control": "select",
+          "default": "float"
+        },
+        {
+          "id": "clampFactor",
+          "control": "toggle",
+          "default": true
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.smooth",
+      "name": "Smooth",
+      "category": "logic",
+      "kind": "frame",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/Smooth/Smooth.node.ts",
+        "test": "src/nodes/math/Smooth/Smooth.test.ts",
+        "readme": "src/nodes/math/Smooth/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "target",
+          "type": "float",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "value",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "halfLife",
+          "control": "slider",
+          "default": 0.15
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.random",
+      "name": "Random",
+      "category": "logic",
+      "kind": "event",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/math/Random/Random.node.ts",
+        "test": "src/nodes/math/Random/Random.test.ts",
+        "readme": "src/nodes/math/Random/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "resample",
+          "type": "trigger",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "value",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "min",
+          "control": "number",
+          "default": 0
+        },
+        {
+          "id": "max",
+          "control": "number",
+          "default": 1
+        },
+        {
+          "id": "seed",
+          "control": "number",
+          "default": 1
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.compare",
+      "name": "Compare",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/Compare/Compare.node.ts",
+        "test": "src/nodes/logic/Compare/Compare.test.ts",
+        "readme": "src/nodes/logic/Compare/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 15,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "b",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "bool"
+        }
+      ],
+      "params": [
+        {
+          "id": "op",
+          "control": "select",
+          "default": "greater"
+        },
+        {
+          "id": "epsilon",
+          "control": "number",
+          "default": 0.000001
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.and",
+      "name": "AND",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/And/And.node.ts",
+        "test": "src/nodes/logic/And/And.test.ts",
+        "readme": "src/nodes/logic/And/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "id": "b",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "bool"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "logic.or",
+      "name": "OR",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/Or/Or.node.ts",
+        "test": "src/nodes/logic/Or/Or.test.ts",
+        "readme": "src/nodes/logic/Or/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "id": "b",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "bool"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "logic.not",
+      "name": "NOT",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/Not/Not.node.ts",
+        "test": "src/nodes/logic/Not/Not.test.ts",
+        "readme": "src/nodes/logic/Not/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "value",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "bool"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "logic.switch",
+      "name": "Switch",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/Switch/Switch.node.ts",
+        "test": "src/nodes/logic/Switch/Switch.test.ts",
+        "readme": "src/nodes/logic/Switch/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "condition",
+          "type": "bool",
+          "required": true
+        },
+        {
+          "id": "ifTrue",
+          "type": "param:valueType",
+          "default": 1
+        },
+        {
+          "id": "ifFalse",
+          "type": "param:valueType",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "result",
+          "type": "param:valueType"
+        }
+      ],
+      "params": [
+        {
+          "id": "valueType",
+          "control": "select",
+          "default": "float"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.trigger",
+      "name": "Trigger",
+      "category": "logic",
+      "kind": "event",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/logic/Trigger/Trigger.node.ts",
+        "test": "src/nodes/logic/Trigger/Trigger.test.ts",
+        "readme": "src/nodes/logic/Trigger/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "condition",
+          "type": "bool",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "fired",
+          "type": "trigger"
+        },
+        {
+          "id": "active",
+          "type": "bool"
+        }
+      ],
+      "params": [
+        {
+          "id": "edge",
+          "control": "select",
+          "default": "rising"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.splitVector",
+      "name": "Split Vector",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/vector/SplitVector/SplitVector.node.ts",
+        "test": "src/nodes/vector/SplitVector/SplitVector.test.ts",
+        "readme": "src/nodes/vector/SplitVector/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "vector",
+          "type": "param:size",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "x",
+          "type": "float"
+        },
+        {
+          "id": "y",
+          "type": "float"
+        },
+        {
+          "id": "z",
+          "type": "float"
+        },
+        {
+          "id": "w",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "size",
+          "control": "select",
+          "default": 3
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.combineVector",
+      "name": "Combine Vector",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/vector/CombineVector/CombineVector.node.ts",
+        "test": "src/nodes/vector/CombineVector/CombineVector.test.ts",
+        "readme": "src/nodes/vector/CombineVector/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "x",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "y",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "z",
+          "type": "float",
+          "default": 0
+        },
+        {
+          "id": "w",
+          "type": "float",
+          "default": 0
+        }
+      ],
+      "outputs": [
+        {
+          "id": "vector",
+          "type": "param:size"
+        }
+      ],
+      "params": [
+        {
+          "id": "size",
+          "control": "select",
+          "default": 3
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "logic.distance",
+      "name": "Distance",
+      "category": "logic",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/vector/Distance/Distance.node.ts",
+        "test": "src/nodes/vector/Distance/Distance.test.ts",
+        "readme": "src/nodes/vector/Distance/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "a",
+          "type": "param:size",
+          "required": true
+        },
+        {
+          "id": "b",
+          "type": "param:size",
+          "default": [
+            0,
+            0
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "id": "distance",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "size",
+          "control": "select",
+          "default": 2
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "input.time",
+      "name": "Time",
+      "category": "input",
+      "kind": "frame",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/inputs/Time/Time.node.ts",
+        "test": "src/nodes/inputs/Time/Time.test.ts",
+        "readme": "src/nodes/inputs/Time/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "seconds",
+          "type": "float"
+        },
+        {
+          "id": "delta",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "speed",
+          "control": "slider",
+          "default": 1
+        },
+        {
+          "id": "paused",
+          "control": "toggle",
+          "default": false
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "input.mousePosition",
+      "name": "Mouse Position",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/MousePosition/MousePosition.node.ts",
+        "test": "src/nodes/inputs/MousePosition/MousePosition.test.ts",
+        "readme": "src/nodes/inputs/MousePosition/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "position",
+          "type": "vec2"
+        },
+        {
+          "id": "pixels",
+          "type": "vec2"
+        },
+        {
+          "id": "inside",
+          "type": "bool"
+        }
+      ],
+      "params": [
+        {
+          "id": "space",
+          "control": "select",
+          "default": "normalized"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "input.mouseClick",
+      "name": "Mouse Click",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/MouseClick/MouseClick.node.ts",
+        "test": "src/nodes/inputs/MouseClick/MouseClick.test.ts",
+        "readme": "src/nodes/inputs/MouseClick/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "clicked",
+          "type": "trigger"
+        },
+        {
+          "id": "isDown",
+          "type": "bool"
+        }
+      ],
+      "params": [
+        {
+          "id": "button",
+          "control": "select",
+          "default": "primary"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "input.scrollProgress",
+      "name": "Scroll Progress",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/ScrollProgress/ScrollProgress.node.ts",
+        "test": "src/nodes/inputs/ScrollProgress/ScrollProgress.test.ts",
+        "readme": "src/nodes/inputs/ScrollProgress/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "progress",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "scope",
+          "control": "select",
+          "default": "page"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "input.scrollPosition",
+      "name": "Scroll Position",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/ScrollPosition/ScrollPosition.node.ts",
+        "test": "src/nodes/inputs/ScrollPosition/ScrollPosition.test.ts",
+        "readme": "src/nodes/inputs/ScrollPosition/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "pixels",
+          "type": "float"
+        },
+        {
+          "id": "direction",
+          "type": "float"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "input.viewportSize",
+      "name": "Viewport Size",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/ViewportSize/ViewportSize.node.ts",
+        "test": "src/nodes/inputs/ViewportSize/ViewportSize.test.ts",
+        "readme": "src/nodes/inputs/ViewportSize/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "size",
+          "type": "vec2"
+        },
+        {
+          "id": "aspect",
+          "type": "float"
+        },
+        {
+          "id": "pixelRatio",
+          "type": "float"
+        }
+      ],
+      "params": [],
+      "dependencies": []
+    },
+    {
+      "id": "input.keyboard",
+      "name": "Keyboard",
+      "category": "input",
+      "kind": "source",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.7",
+      "files": {
+        "definition": "src/nodes/inputs/Keyboard/Keyboard.node.ts",
+        "test": "src/nodes/inputs/Keyboard/Keyboard.test.ts",
+        "readme": "src/nodes/inputs/Keyboard/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "pressed",
+          "type": "bool"
+        },
+        {
+          "id": "down",
+          "type": "trigger"
+        },
+        {
+          "id": "up",
+          "type": "trigger"
+        }
+      ],
+      "params": [
+        {
+          "id": "key",
+          "control": "text",
+          "default": "Space"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "animation.easing",
+      "name": "Easing",
+      "category": "animation",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": null,
+      "catalogSection": "§11.6",
+      "files": {
+        "definition": "src/nodes/animation/Easing/Easing.node.ts",
+        "test": "src/nodes/animation/Easing/Easing.test.ts",
+        "readme": "src/nodes/animation/Easing/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "t",
+          "type": "float",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "value",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "preset",
+          "control": "select",
+          "default": "easeInOut"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "animation.loop",
+      "name": "Loop",
+      "category": "animation",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": "Spec decided in the Node Lab (LD-6); NODE_SYSTEM has no port spec for Loop. Confirm in Phase 12 / TD-002.",
+      "catalogSection": "§11.8 (wave 3)",
+      "files": {
+        "definition": "src/nodes/animation/Loop/Loop.node.ts",
+        "test": "src/nodes/animation/Loop/Loop.test.ts",
+        "readme": "src/nodes/animation/Loop/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "time",
+          "type": "float",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "progress",
+          "type": "float"
+        },
+        {
+          "id": "iteration",
+          "type": "float"
+        }
+      ],
+      "params": [
+        {
+          "id": "duration",
+          "control": "slider",
+          "default": 1
+        },
+        {
+          "id": "mode",
+          "control": "select",
+          "default": "repeat"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "animation.animationProgress",
+      "name": "Animation Progress",
+      "category": "animation",
+      "kind": "value",
+      "typeVersion": 1,
+      "status": "COMPLETE",
+      "provisional": "Spec decided in the Node Lab (LD-7); NODE_SYSTEM has no port spec. Confirm in Phase 12 / TD-002.",
+      "catalogSection": "§11.8 (wave 3)",
+      "files": {
+        "definition": "src/nodes/animation/AnimationProgress/AnimationProgress.node.ts",
+        "test": "src/nodes/animation/AnimationProgress/AnimationProgress.test.ts",
+        "readme": "src/nodes/animation/AnimationProgress/README.md"
+      },
+      "tests": {
+        "node": {
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0
+        },
+        "conformance": {
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "inputs": [
+        {
+          "id": "time",
+          "type": "float",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "progress",
+          "type": "float"
+        },
+        {
+          "id": "active",
+          "type": "bool"
+        },
+        {
+          "id": "finished",
+          "type": "bool"
+        }
+      ],
+      "params": [
+        {
+          "id": "start",
+          "control": "number",
+          "default": 0
+        },
+        {
+          "id": "duration",
+          "control": "slider",
+          "default": 1
+        }
+      ],
+      "dependencies": []
+    }
+  ],
+  "notImplemented": [
+    {
+      "name": "Mouse Hover",
+      "id": "input.mouseHover",
+      "wave": 2,
+      "phase": "10/17",
+      "status": "BLOCKED",
+      "reason": "§11.7: blocked until hover targets exist (3D raycast Phase 10, sections Phase 17). Must not ship as page-only hover."
+    },
+    {
+      "name": "Timeline",
+      "id": null,
+      "wave": 3,
+      "phase": "11/12",
+      "status": "BLOCKED",
+      "reason": "Needs the animation runtime (TD-002 approval) and TD-013 interpolation defaults. Spec owned by Phase 11/12."
+    },
+    {
+      "name": "Keyframe",
+      "id": null,
+      "wave": 3,
+      "phase": "11/12",
+      "status": "BLOCKED",
+      "reason": "Needs the animation runtime (TD-002) and TD-013 interpolation defaults."
+    },
+    {
+      "name": "Delay",
+      "id": null,
+      "wave": 3,
+      "phase": "12",
+      "status": "NOT STARTED",
+      "reason": "Deferred in the catalog (§11.8)."
+    },
+    {
+      "name": "Sequence",
+      "id": null,
+      "wave": 3,
+      "phase": "12",
+      "status": "NOT STARTED",
+      "reason": "Deferred in the catalog (§11.8)."
+    },
+    {
+      "name": "Transform",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Object",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Camera",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Light",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Material",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Model",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Environment",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Group",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "3D Object Output",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Camera Output",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Material Output",
+      "id": null,
+      "wave": 4,
+      "phase": "8–10",
+      "status": "BLOCKED",
+      "reason": "Needs three + R3F (Phase 8) and assets (Phase 9); sinks write through the document model (§6). Not allowed in the isolated lab."
+    },
+    {
+      "name": "Particles",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Ripple",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Dissolve",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Noise (Displacement)",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Glow",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Blur",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Wave",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Distortion",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Morph",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Flow Field",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Trail",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "BLOCKED",
+      "reason": "Needs the effect framework and a renderer path decision (ND-7, TD-003 constraints)."
+    },
+    {
+      "name": "Liquid",
+      "id": null,
+      "wave": 5,
+      "phase": "14–16",
+      "status": "NOT STARTED",
+      "reason": "Deferred (TD-005)."
+    },
+    {
+      "name": "Website Section Output",
+      "id": null,
+      "wave": 6,
+      "phase": "17–19",
+      "status": "BLOCKED",
+      "reason": "Needs the website builder (Phase 17). Section-scoped Scroll Progress / Hover are scope options of existing nodes, added then."
+    }
+  ]
+}
