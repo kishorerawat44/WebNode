@@ -14,7 +14,7 @@ function withDoc(edit: (doc: Raw) => void): string {
   return JSON.stringify(doc);
 }
 
-const node = (id: string) => ({ id, type: 'math.math', typeVersion: 1, category: 'logic', params: {}, position: { x: 0, y: 0 }, collapsed: false });
+const node = (id: string) => ({ id, type: 'logic.math', typeVersion: 1, category: 'logic', params: {}, position: { x: 0, y: 0 }, collapsed: false });
 const object = (id: string, parent: string | null = null) => ({ ...createMesh('box', id, id), parent });
 
 describe('structural validation (load-time)', () => {
