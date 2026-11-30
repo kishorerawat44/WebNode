@@ -3,12 +3,11 @@
  * workspaces (website elements, assets).
  */
 import type { ProjectDocument } from '../../core/document/types';
-import { findElement } from '../../core/document/queries';
+import { ElementProperties } from '../canvas/ElementProperties';
 import { AssetProperties } from '../assets/AssetProperties';
 
 export function ElementPropertiesSlot({ doc, id }: { doc: ProjectDocument; id: string }) {
-  const found = findElement(doc, id);
-  return <p className="p-3 text-xs text-text-muted">{found ? `${found.element.name} (${found.element.type})` : 'Element not found.'}</p>;
+  return <ElementProperties doc={doc} id={id} />;
 }
 
 export function AssetPropertiesSlot({ doc, id }: { doc: ProjectDocument; id: string }) {
