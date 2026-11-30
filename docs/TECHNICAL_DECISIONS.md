@@ -135,6 +135,7 @@
 - **Consequences:** All docs updated from v12/2.12 to v13/2.13; Phase 3 scaffold verifies the exact patches and any v12→v13 migration notes.
 - **Date:** 2026-11-30.
 - **Status:** **BASELINE (documentation corrected; no user-facing architecture change).**
+- **Addendum (Phase 4.1, 2026-11-30):** the npm registry shows `@react-three/fiber` 9.8.2 with peer range `react >=19 <19.4`, and `@react-three/drei` 10.7.9 requires R3F `^9`. **React must stay on 19.3.x** until a compatible R3F release is verified. Do not upgrade React past 19.3 as routine maintenance.
 
 ## TD-009 — WebGPU opt-in: DEFERRED to Phase 22
 
@@ -202,17 +203,28 @@ These decisions were made in Phase 1 and remain canonical; they are referenced h
 - **Consequences:** memory cost is O(history × document size); acceptable for v1 documents (no geometry data in the document).
 - **Status:** **DECIDED (v1)**; redesign **DEFERRED**.
 
-## TD-016 — Document model v2: DEFERRED
+## TD-016 — Document model v2: APPROVED IN PRINCIPLE (high-risk migration, gated)
 
-- **Problem:** schema v1 implements a subset of `ARCHITECTURE.md` §4 (no `scene.assets`, section bindings, node ports). Adding them is a schema change.
-- **Decision:** no model v2 in 3.1R. v1 is hardened instead (structural validation, safe ids, reported reference problems). Any v2 must ship a migration step from v1 with fixture files and round-trip tests.
-- **When:** with the first phase that needs the new fields (assets — Phase 8; node ports — Phase 5/6).
-- **Status:** **DEFERRED.**
+- **Problem:** schema v1 implements a subset of `ARCHITECTURE.md` §4 (no `scene.assets`, section bindings, node ports). The Phase 4 editor also needs data v1 cannot express:
+  - pages;
+  - a `name` on sections, objects, cameras and lights;
+  - links between sections and scene content;
+  - one representation for cameras/lights (`ObjectType` *and* separate collections today);
+  - `locked` on scene objects;
+  - typed section children.
+- **3.1R decision (kept):** v1 was hardened (structural validation, safe ids, reported reference problems) instead of being replaced.
+- **Phase 4.1 decision (user, 2026-11-30):** model v2 is **approved in principle** as Phase 4 Milestone 4.6 and treated as a **high-risk migration**. It is gated by `docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md` §8:
+  - **Backward compatibility:** every valid v1 file opens. Migration is pure, deterministic and idempotent.
+  - **Complete migration tests:** fixtures for every v1 shape, real files saved by 3.1R builds, no-data-loss assertions, v2 round-trip, property/fuzz and negative tests.
+  - **Recovery:** opening never modifies the file. The first save of a migrated project shows a one-time upgrade notice and writes an automatic v1 backup first (desktop: a new scoped Rust command; browser: a retained v1 copy). A failed migration leaves the file untouched and shows a readable error.
+- **Entry gate for 4.6:** the migration test plan is written and approved by the user before any v2 code.
+- **Later fields:** `scene.assets` (Phase 9 asset import) and node ports (Phases 5/6) are added in their phases as further versioned migrations under the same rules.
+- **Status:** **APPROVED IN PRINCIPLE — implementation gated (4.6 entry gate + D7).**
 
-## TD-017 — Project bundle format (document + assets): DEFERRED to Phase 8
+## TD-017 — Project bundle format (document + assets): DEFERRED to Phase 9
 
 - **Problem:** a single `.nodeweb.json` file cannot carry binary assets (GLB, textures, media).
-- **Decision:** 3.1R keeps the single-file JSON format (TD-014a). The bundle layout (folder vs. archive, asset references, relative paths) is decided with asset import in Phase 8, together with browser-target export/import of bundles.
+- **Decision:** 3.1R keeps the single-file JSON format (TD-014a). The bundle layout (folder vs. archive, asset references, relative paths) is decided with asset import in Phase 9 (ROADMAP: "Asset importing and management"), together with browser-target export/import of bundles.
 - **Status:** **DEFERRED.**
 
 ## TD-018 — Desktop filesystem security boundary: NODEWEB Rust commands, no fs plugin
@@ -239,8 +251,68 @@ These decisions were made in Phase 1 and remain canonical; they are referenced h
 - **Verification status:** Rust unit tests are written (`cargo test` in `src-tauri`) but **were not run in the agent sandbox** (no Rust toolchain). The Windows steps are in `docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md`.
 - **Date:** 2026-11-30. **Status:** **DECIDED (implemented; native verification pending).**
 
-## TD-019 — Panel docking and layout persistence: DEFERRED to Phase 4
+## TD-019 — Panel docking, layout engine and layout persistence: DECIDED (Phase 4.1)
 
 - **Problem:** `UI_UX_DESIGN.md` §4.1.1 specifies docking, presets and "saved per project", while `ARCHITECTURE.md` §4 forbids UI state in the document.
-- **Decision:** layout is UI state. It is never serialized into the project document or its history. Per-project layout is stored separately, keyed by project id (desktop: app data directory; browser: local storage/IndexedDB). The docking engine and its persistence are designed and implemented in **Phase 4**. 3.1R ships fixed dock regions; the bottom dock hosts only the real Validation panel.
-- **Status:** **DEFERRED.**
+- **3.1R decision (kept):** layout is UI state. It is never serialized into the project document or its history.
+- **Options investigated (npm registry, 2026-11-30):**
+
+  | Option | Assessment |
+  |---|---|
+  | (A) Custom engine on Zustand | Full control of the serialized format and per-project persistence; uses NODEWEB tokens and a11y; no dependency |
+  | (B) `dockview` 8.11 | Full docking, React 19 peer, light dependency chain |
+  | (C) `react-resizable-panels` 4.27 | Resizing only; docking would still be custom |
+  | (D) `flexlayout-react` 0.11 / `rc-dock` 4.1 | Pre-1.0, or pulls in lodash and rc-component packages |
+
+- **Decision (user-approved D3):** **(A) custom layout engine. (B) dockview is a fallback only:** it may be adopted, behind the same layout-model interface, only with a recorded reason and explicit approval.
+  - **Model:** a pure, serializable tree of `split` and `stack` nodes. Operations: resize, move, open, close, collapse, maximize, normalize. Invariants: singleton panels, the viewport is required, minimum sizes, sizes sum to 1.
+  - **Interaction:** a custom Splitter (pointer + keyboard, `role="separator"`); stacks collapse to their tab strips; maximize/restore; tab drag onto a 5-zone drop overlay.
+  - **Drag-and-drop uses pointer events, not HTML5:** Tauri's default `dragDropEnabled: true` replaces WebView2's drag handler, so HTML5 drag-and-drop does not work on Windows (`tauri-utils` 2.13 `config.rs`). Tauri's native file drop stays available for asset import.
+  - **Keep-alive panel slots:** panels render into stable DOM nodes that are moved, never unmounted, so WebGL and node-editor state survive layout changes.
+  - **Persistence:** versioned JSON (`version: 1`), validated and repaired on load, with fallback to the built-in preset. App default in `localStorage` (`nodeweb.layout.v1`); per-project layouts keyed by document id. Desktop later moves to the app data directory through a Rust command. Debounced writes, never mid-drag.
+  - **Presets:** General, Scene Design, Animation, Node Workflow, Website Design (TD-022). Each keeps a "current" copy, with Reset Layout and custom save/rename/delete.
+- **Consequences:** about 600–900 lines of owned layout code, with full unit tests on the pure model. No new runtime dependency in Phase 4.
+- **Date:** 2026-11-30. **Status:** **DECIDED** (implemented in Milestones 4.3–4.5).
+
+## TD-020 — Command registry and scoped shortcuts: DECIDED (Phase 4.1)
+
+- **Problem:** menus (File, and the new Edit / View / Workspace), shortcuts, context menus and toolbar buttons would each re-implement enablement and actions. Panels need context-specific keys (Delete in Hierarchy, F in the viewport, N in the node editor) without clashing with text fields or library handlers.
+- **Decision:**
+  - A single **command registry** `{ id, label, shortcut?, scope, isEnabled(ctx), disabledReason(ctx), run(ctx) }` drives menus, shortcuts, context menus and toolbar buttons.
+  - Key resolution order: text-entry guard → modal guard → **active panel** scope → active tool → global. The 3.1R guards (no hijacking text input, no key repeat, nothing while a modal is open) are kept and stay tested.
+  - The active panel is tracked in `layoutStore` from focus/pointer-down in `PanelFrame[data-panel-id]`.
+  - Disabled commands carry a reason, which is shown as a tooltip (UI/UX §8). Commands for unbuilt features are not registered as enabled (D6).
+  - Third-party key handlers (xyflow, R3F controls) are attached only through adapters that defer to the registry.
+- **Date:** 2026-11-30. **Status:** **DECIDED** (Milestone 4.2).
+
+## TD-021 — Editor state architecture: store split, selection, gesture edits: DECIDED (Phase 4.1)
+
+- **Problem:** `sessionStore` mixes unrelated UI concerns. Selection is single-item. `documentStore.updateDocument` deep-clones and keys the whole document per edit, which is unsuitable for drags and scrubbing.
+- **Decision (user-approved D5):**
+  - **Stores:**
+    - `documentStore` (document only, undoable).
+    - `selectionStore`: multiple items, primary item, hover; ids only; pruned after every document change; not undoable.
+    - `layoutStore`: layout, preset, active panel; persisted per TD-019.
+    - `viewportStore`: per instance.
+    - `toolStore`.
+    - `hierarchyUiStore`: expanded nodes, rename.
+    - A slimmed `sessionStore`: screen, dialogs, settings, density.
+  - **Document vs UI:** `visible` and `locked` are document data and undoable. Layout, selection, expanded nodes, viewport camera and tools are never in the document or undo history.
+  - **Gesture edits:** `beginEdit(label)` → `previewEdit(mutator)` (no clone, no history entry) → `commitEdit()` / `cancelEdit()`. One undo step per gesture. This is the first step of TD-015.
+  - **Hot paths:** per-frame data (pointer, gizmo drag, camera matrices) never goes into React state. Components subscribe to narrow slices (`useShallow`, memoized derived selectors).
+- **Date:** 2026-11-30. **Status:** **DECIDED** (Milestones 4.2, 4.7, 4.8).
+
+## TD-022 — Editor screen, viewport modes and workspace presets: DECIDED (Phase 4.1)
+
+- **Problem:** Phase 2 specified 8 top-level workspace tabs. The approved Phase 4 direction is a single professional editor (Blender / Unreal / Webflow / Houdini / Spline-inspired, with NODEWEB's own identity).
+- **Decision (user-approved D1, D2, D6):**
+  - **Screens:** Home (Dashboard), **Editor**, Preview, Export.
+  - **In the Editor:**
+    - Canvas and 3D become **viewport modes** (Design, 3D Scene, Preview).
+    - Node Editor, Timeline, Assets and Validation become **panels** (default: bottom workspace).
+    - Hierarchy and Inspector are side panels.
+    - A context-aware Tool Strip sits on the left.
+  - **Preset tabs** in the top bar replace the workspace tabs: General, Scene Design, Animation, Node Workflow, Website Design. These map to Phase 2's Full Studio, 3D Editing, Animation, Node Programming and Website Design.
+  - **No fake controls (D6):** panels, tools and viewport modes for unbuilt features are not offered as working controls. Menus list them disabled with the delivering phase.
+- **Consequences:** `UI_UX_DESIGN.md` §4 is amended (§4.0); the 8-workspace registry becomes a screen switch plus panel registry in Milestones 4.2–4.3, and E2E tests migrate with that change.
+- **Date:** 2026-11-30. **Status:** **DECIDED.**

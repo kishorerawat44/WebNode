@@ -83,13 +83,29 @@ A feature is **complete** only when **all** of the following are true:
 
 ## 10. Current Status
 
-- **Current review stage:** Phase 3 — **Milestone 3.1R (Foundation Remediation) — implemented 2026-11-30, PR open, awaiting user review.** Phase 1 approved/closed; Phase 2 approved/closed (2026-11-30). Phase 3 consists of Milestone 3.1 (Application Foundation & Shell) and Milestone 3.1R (remediation of the defects found by the 2026-11-30 full-project audit). **There is no "Phase 3.2"** — earlier text using that name meant Phase 4. **Phase 4 (Workspace & Panel System) has NOT started.**
+- **Current review stage:** **Phase 4 — Milestone 4.1 (Editor Workspace Architecture & UI Planning) APPROVED by the user, 2026-11-30. Phase 4 implementation has NOT started.** It is blocked by **gate D7**: the user must complete the native Windows verification of Milestone 3.1R first.
+  - Phase 1 approved/closed. Phase 2 approved/closed, and amended by the Phase 4.1 decisions (`docs/UI_UX_DESIGN.md` §4.0).
+  - Phase 3 = Milestone 3.1 + Milestone 3.1R. 3.1R was merged in PR #3; its Rust/Tauri side is still unverified natively.
+  - **There is no "Phase 3.2"** — earlier text using that name meant Phase 4.
+- **Phase 4.1 decisions (user, 2026-11-30):**
+  - **D1** single Editor screen with viewport modes.
+  - **D2** presets General / Scene Design / Animation / Node Workflow / Website Design.
+  - **D3** custom layout engine, dockview as fallback only.
+  - **D4** Document model v2 *approved in principle as a high-risk migration*: complete migration tests, backward compatibility and recovery required before implementation (TD-016).
+  - **D5** document vs UI state separation.
+  - **D6** no fake controls for unbuilt features.
+  - **D7** native Windows verification of 3.1R is **mandatory** before implementation.
+  - Canonical spec: `docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md`. Decisions: TD-016, TD-019 – TD-022.
 - **Phase 1 decisions approved:** Decision 1 resolved — **custom animation runtime (Path A)**; stack accepted as baseline with exact pinning in Phase 3.
 - **2026-11-30 audit completed (no code written):** Deep Technical Research & Documentation Audit — all major claims re-verified against primary sources; stale GSAP/version references corrected across all docs; **new canonical documents created:** `docs/RESEARCH_EVIDENCE.md` (evidence matrix) and `docs/TECHNICAL_DECISIONS.md` (canonical decision log TD-001…TD-014). Audit statuses: TD-002 (Animation Core architecture) **PROPOSED — requires user approval**; TD-003–TD-008 decided; TD-009–TD-013 deferred.
 - **Correction (2026-11-30 audit):** the Milestone 3.1 status line previously here overstated the result. It claimed a passing Tauri `cargo build` that had not been run, a Tauri fs-plugin persistence path that could not work (missing capabilities, broken `nodewebDir`), and "no fake UI" while the Density setting, dock tabs and several shortcuts were non-functional. See `docs/AUDIT_2026-11-30_FULL_PROJECT_AUDIT.md`.
 - **Implementation status (Milestone 3.1R, 2026-11-30):** see `docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md`. Web layer verified in the sandbox: frozen install, typecheck, ESLint (0 problems), Vitest **175/175** (15 files), Vite production build, Playwright E2E **14/14** (2 files) against the built bundle. **Not verified:** the Rust/Tauri side (`cargo test`, `cargo build`, `pnpm tauri build`) — no Rust toolchain or crates.io access in the agent sandbox; exact Windows verification steps are in the 3.1R report §Native verification. Native desktop behavior must be confirmed on Windows before Phase 4 begins.
 - **Phase 2 deliverables:** `docs/UI_UX_DESIGN.md` (design system, workspaces, panels, node editor, timeline, workflows, shortcuts, component inventory).
-- **Next action after user review:** user runs the Windows native verification in the 3.1R report and approves Milestone 3.1R → Phase 3 closes → Phase 4 (Workspace & Panel System) may begin only after explicit user authorization. The audit's TD-002 proposal should be approved or amended before Phase 11/12 implementation.
+- **Next action:**
+  1. **Gate D7** — the user runs the 3.1R Windows verification (`cargo test` in `src-tauri`, `pnpm tauri build`, the 10 manual checks in the 3.1R report §3) and reports the result. Any failure is fixed in a follow-up PR first.
+  2. After a PASS and explicit authorization: **Milestone 4.2 — Foundations** (command registry, Edit / View / Workspace menus, store split, screen switch; no visual change).
+  3. Milestone 4.6 (model v2) additionally needs its migration test plan approved before any code.
+  - The audit's TD-002 proposal should still be approved or amended before Phase 11/12 implementation.
 
 > This file is updated as phases complete. The phase-gate record (what is approved, what is done) is maintained here and in `PROJECT_MASTER_PLAN.md`.
 

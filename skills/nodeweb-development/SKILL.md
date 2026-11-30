@@ -2,7 +2,7 @@
 
 **Skill name:** nodeweb-development
 **Purpose:** Teach any AI coding agent how to develop NodeWeb consistently, correctly, and safely across the entire long-term project.
-**Status:** Phases 1–2 approved and closed. Phase 3 authorized: Milestone 3.1 (Application Foundation & Shell) delivered; Milestone 3.1R (Foundation Remediation) implemented and awaiting user review. Phase 4 has not started. The authoritative status is `AGENTS.md` §10.
+**Status:** Phases 1–2 approved and closed. Phase 3: Milestones 3.1 and 3.1R delivered (3.1R merged; native Windows verification pending). Phase 4: Milestone 4.1 architecture approved (`docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md`); implementation not started and blocked by gate D7. The authoritative status is `AGENTS.md` §10.
 
 > **MANDATORY: Read this skill in full before starting any NodeWeb development task — every session, no exceptions.** Also read `PROJECT_MASTER_PLAN.md`, `docs/ROADMAP.md`, and the relevant `docs/` architecture documents before touching code (`AGENTS.md` §0).
 

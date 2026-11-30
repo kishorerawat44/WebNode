@@ -2,7 +2,7 @@
 
 Phases are gated: a phase is complete only when goal · working result · tests · documentation · no placeholders · **user approval** are all satisfied (`AGENTS.md` §4, `PROJECT_MASTER_PLAN.md` §14). **Never work ahead of the currently approved phase. Never move to a new phase without the user's approval.**
 
-**Current status (2026-11-30):** Phase 1 — **APPROVED / CLOSED**. Phase 2 — **APPROVED / CLOSED**. Phase 3 — **AUTHORIZED**: Milestone 3.1 (Application Foundation & Shell) delivered; the 2026-11-30 audit found defects and false verification claims in it, so **Milestone 3.1R (Foundation Remediation) was implemented — PR open, awaiting user review and Windows native verification.** Phase 3 closes with 3.1R. **Phase 4 NOT STARTED.** (There is no "Phase 3.2"; earlier references meant Phase 4.) See `AGENTS.md` §10.
+**Current status (2026-11-30):** Phase 1 — **APPROVED / CLOSED**. Phase 2 — **APPROVED / CLOSED** (amended in Phase 4.1 — `UI_UX_DESIGN.md` §4.0). Phase 3 — Milestone 3.1 delivered; **Milestone 3.1R merged (PR #3) — awaiting the user's native Windows verification (gate D7)**. Phase 4 — **Milestone 4.1 (architecture & UI planning) APPROVED; implementation NOT STARTED and blocked by gate D7.** (There is no "Phase 3.2"; earlier references meant Phase 4.) See `AGENTS.md` §10.
 
 Effort estimates are single-developer planning guides (S ≈ 1–2 wk, M ≈ 2–4 wk, L ≈ 4–8 wk). The phase gate is the real schedule control.
 
@@ -36,15 +36,25 @@ The MVP is a working vertical slice: Phases 1–21 trimmed to essentials. Full d
 - **Goal:** Runnable skeleton of the whole shell.
 - **Subphases:** scaffold Tauri 2.13 + React + TS + Vite + pnpm; CI build matrix (Windows/macOS); workspace shell (sidebar, toolbar, docking/tabs, navigation between the 9 workspaces — as real hosts for later content); document model + Zustand stores as single state source; project create/open/save via Tauri filesystem commands; app settings.
 - **Status (Milestone 3.1, 2026-11-30):** stack scaffolded and pinned; workspace shell (top toolbar, left tool rail, workspace area, right dock, bottom dock, status bar); navigation between the 8 workspaces; document model v1 + Zustand stores; dashboard; empty-state workspaces; settings. Its completion report overstated verification (no `cargo build` was run; fs-plugin persistence could not work) — corrected by the audit and 3.1R.
-- **Status (Milestone 3.1R, 2026-11-30 — implemented, pending user review):** dialog/token sizing fix; desktop persistence rewritten as NODEWEB Rust commands (no fs plugin, authorized-path set, atomic writes, recent-projects index — TD-018); real File menu (New/Open/Save/Save As/Close) with unsaved-changes protection (in-app and window close); working Density (persisted, app-wide); context-scoped shortcuts that never hijack text input; bottom dock shows the real Validation panel (fake tabs removed); history holds document state only and Save As keeps it consistent; structural document validation; cached IndexedDB connection with error handling; CSP enabled; accurate dashboard labels/counts. Verification: typecheck, lint, Vitest 175/175, build, Playwright E2E 14/14. **Not verified in the sandbox: Rust/Tauri build and tests** (Windows steps in `docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md`). CI build matrix and packaging remain for later milestones.
+- **Status (Milestone 3.1R, 2026-11-30 — merged in PR #3, pending native Windows verification):** dialog/token sizing fix; desktop persistence rewritten as NODEWEB Rust commands (no fs plugin, authorized-path set, atomic writes, recent-projects index — TD-018); real File menu (New/Open/Save/Save As/Close) with unsaved-changes protection (in-app and window close); working Density (persisted, app-wide); context-scoped shortcuts that never hijack text input; bottom dock shows the real Validation panel (fake tabs removed); history holds document state only and Save As keeps it consistent; structural document validation; cached IndexedDB connection with error handling; CSP enabled; accurate dashboard labels/counts. Verification: typecheck, lint, Vitest 175/175, build, Playwright E2E 14/14. **Not verified in the sandbox: Rust/Tauri build and tests** (Windows steps in `docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md`). CI build matrix and packaging remain for later milestones.
 - **Exit criteria:** projects create, save, reopen with data intact — **met in the browser target (E2E)**; desktop target pending native verification. State flows through the document model only — **met**.
 - **Depends on:** Phases 1, 2. **Effort:** M.
 
 ### Phase 4 — Workspace and panel system
-- **Goal:** Full panel system, real and wired.
-- **Subphases:** draggable/resizable/collapsible docking; each workspace functional (dashboard project list, asset browser file tree, properties editor, timeline track area, section list, preview frame, export settings, node editor host); shared selection model across panels.
-- **Exit criteria:** panels dock/undock/resize; selection is shared consistently; **no controls that do nothing**.
-- **Depends on:** Phase 3. **Effort:** M.
+- **Goal:** Full panel system, real and wired: one professional Editor workspace (approved Phase 4.1 architecture — `docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md`; TD-019 – TD-022).
+- **Entry gate D7 (mandatory):** the Milestone 3.1R native Windows verification (`docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md` §3) is completed by the user and passes, before any Phase 4 implementation.
+- **Milestones:**
+  - **4.1 — Architecture & UI planning:** **APPROVED 2026-11-30** (D1 – D7).
+  - **4.2 — Foundations (no visual change):** command registry; shortcuts and File menu moved onto it; Edit / View / Workspace menus (real commands only); `sessionStore` split into session / selection / layout stores; screen switch (Home / Editor / Preview / Export).
+  - **4.3 — Layout engine:** pure layout model; Splitter, PanelStack, PanelFrame; keep-alive panel slots; panel registry; General preset; resize and collapse.
+  - **4.4 — Presets & persistence:** the 5 presets (General, Scene Design, Animation, Node Workflow, Website Design); save / reset / custom presets; per-project and default layout storage; View-menu visibility.
+  - **4.5 — Docking:** tab drag onto a 5-zone overlay; maximize/restore.
+  - **4.6 — Document model v2 (HIGH RISK, TD-016):** pages, names, section ↔ scene links, unified cameras/lights, object lock. **Separate entry gate:** the migration test plan is approved first. Requires full migration tests, backward compatibility and recovery (backups, never modify on open).
+  - **4.7 — Selection & Hierarchy:** multi-select; ARIA tree with expand/collapse, visibility, lock, rename, context menu and drag reorder (undoable).
+  - **4.8 — Inspector framework:** section registry and field components; real sections for existing data.
+  - **4.9 — Tool strip & viewport host:** working tools only; mode switcher showing implemented modes only.
+- **Exit criteria:** panels dock/undock/resize; layouts persist and reset; selection is shared consistently; v1 projects migrate with no data loss; **no controls that do nothing**.
+- **Depends on:** Phase 3 (incl. gate D7). **Effort:** M–L.
 
 ## Stage B — Engine Core
 
