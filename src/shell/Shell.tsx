@@ -5,6 +5,7 @@ import { WorkspaceArea } from './WorkspaceArea';
 import { RightDock } from './RightDock';
 import { BottomDock } from './BottomDock';
 import { StatusBar } from './StatusBar';
+import { ErrorBoundary } from '../diagnostics/ErrorBoundary';
 
 /**
  * The application shell (§4.1): top bar, left rail, workspace area,
@@ -17,10 +18,16 @@ export function Shell() {
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1">
           <LeftRail />
-          <WorkspaceArea />
-          <RightDock />
+          <ErrorBoundary area="This workspace">
+            <WorkspaceArea />
+          </ErrorBoundary>
+          <ErrorBoundary area="The right panel">
+            <RightDock />
+          </ErrorBoundary>
         </div>
-        <BottomDock />
+        <ErrorBoundary area="The bottom panel">
+          <BottomDock />
+        </ErrorBoundary>
       </div>
       <StatusBar />
       <Toasts />

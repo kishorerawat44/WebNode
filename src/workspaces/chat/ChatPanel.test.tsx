@@ -5,7 +5,8 @@ import { useDocumentStore } from '../../core/store/documentStore';
 import { createFakeBackend, type FakeBackend } from '../../test/fakeBackend';
 import { resetStores } from '../../test/resetStores';
 import { resetAISettingsForTests, useAISettings } from '../../ai/aiSettings';
-import { ChatPanel, resetChatForTests } from './ChatPanel';
+import { ChatPanel, resetChatForTests, useChatStore, WEBSITE_PROMPT } from './ChatPanel';
+import { useErrorLog } from '../../diagnostics/errorLog';
 import { RightDock } from '../../shell/RightDock';
 import { PROVIDER_PRESETS } from '../../ai/providers';
 
@@ -59,6 +60,22 @@ describe('Chat panel', () => {
     await user.type(screen.getByLabelText('Message the assistant'), 'hello{Enter}');
     await waitFor(() => expect(screen.getByTestId('chat-error')).toHaveTextContent(/Cannot reach localhost:1234/));
     fetchSpy.mockRestore();
+    // The failure is in the bug-report log and the report is one click away.
+    expect(useErrorLog.getState().entries).toEqual([expect.objectContaining({ source: 'ai', message: expect.stringMatching(/Cannot reach localhost:1234/) })]);
+    await user.click(within(screen.getByTestId('chat-error')).getByRole('button', { name: /Create bug report/ }));
+    expect(useErrorLog.getState().open).toBe(true);
+  });
+
+  it('starts a website build from the template; the Web toggle controls internet tools', async () => {
+    const user = userEvent.setup();
+    render(<ChatPanel />);
+    await user.click(screen.getByRole('button', { name: /Build a website/ }));
+    expect((screen.getByLabelText('Message the assistant') as HTMLTextAreaElement).value).toBe(WEBSITE_PROMPT);
+    expect(screen.getByLabelText(/Web/)).toBeChecked();
+    await user.click(screen.getByLabelText(/Web/));
+    expect(useChatStore.getState().web).toBe(false);
+    await user.click(screen.getByLabelText('Allow edits'));
+    expect(screen.getByRole('button', { name: /Build a website/ })).toBeDisabled();
   });
 
   it('does not apply AI changes if the user edited the project meanwhile', async () => {

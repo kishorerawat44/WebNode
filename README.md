@@ -20,7 +20,7 @@ Stack: Tauri 2, React 19, TypeScript, Vite, Three.js / React Three Fiber, @xyflo
 | Preview | Real document data in desktop, tablet, mobile and full-screen modes |
 | Export | Static HTML/CSS/JS site, project package and asset package, with a validation report |
 | AI assistant | Prompt → validated node-graph proposal → review → explicit apply (one undo step). Mock (offline), Ollama and OpenAI-compatible providers |
-| Chat bot and MCP | Top bar → AI Chat: an AI edits scene, pages, timeline and node graph through 20 validated tools, with one undo step per reply. Connect local servers (Ollama, LM Studio, Jan, llama.cpp, vLLM, LocalAI), cloud services (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI Grok, Together, Fireworks, Cerebras, DeepInfra, Hugging Face, GitHub Models, NVIDIA, Moonshot, Qwen, SambaNova, Azure OpenAI) or any OpenAI-compatible endpoint. The same tools are available to external AI clients over MCP: `pnpm mcp:build`, then `node dist-mcp/nodeweb-mcp.mjs --project <file>` |
+| Chat bot and MCP | Top bar → AI Chat: an AI edits scene, pages, timeline and node graph through 24 validated tools, with one undo step per reply. It can **build a complete animated website** from a prompt or pasted content: pages, responsive layout, scroll animations, a 3D hero with animations and interactions, and free images from Openverse/Wikimedia. Connect local servers (Ollama, LM Studio, Jan, llama.cpp, vLLM, LocalAI), cloud services (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI Grok, Together, Fireworks, Cerebras, DeepInfra, Hugging Face, GitHub Models, NVIDIA, Moonshot, Qwen, SambaNova, Azure OpenAI) or any OpenAI-compatible endpoint. The same tools are available to external AI clients over MCP: `pnpm mcp:build`, then `node dist-mcp/nodeweb-mcp.mjs --project <file>` |
 
 ## Quick start (Windows PowerShell)
 
@@ -60,7 +60,8 @@ More detail is in `docs/SETUP.md` and `docs/TESTING.md`.
 | `docs/WEBSITE_BUILDER.md` | Elements, layout and responsive styles |
 | `docs/EXPORT_SYSTEM.md` | Preview/export pipeline and validation |
 | `docs/AI_ASSISTANT.md` | AI assistant pipeline, providers and security |
-| `docs/MCP_AND_CHAT.md` | Chat bot, MCP server, tools, client configs (LM Studio, Claude Desktop, Cursor, VS Code, Open WebUI) |
+| `docs/MCP_AND_CHAT.md` | Chat bot, website builder, MCP server, tools, client configs (LM Studio, Claude Desktop, Cursor, VS Code, Open WebUI) |
+| `docs/BUG_REPORTS.md` | Bug reports: what is captured, redaction, how to send one |
 | `docs/SETUP.md`, `docs/TESTING.md` | Environment and test guide |
 
 The isolated research labs are `node-lab/` (node engine) and `ai-lab/` (AI graph generation). The app uses them through their public APIs.

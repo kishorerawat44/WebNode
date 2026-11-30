@@ -9,7 +9,7 @@ NODEWEB can be driven by an AI model in two ways. Both use **the same validated 
 | Undo | Each AI reply = one undo step | No undo. Every successful write is saved to the file immediately |
 | Models | Ollama, LM Studio, OpenRouter, any OpenAI-compatible API, offline mock | Whatever the client supports |
 
-## The tools (20)
+## The tools (24 shared + 3 Chat-only web tools)
 
 Read: `get_project_overview`, `list_scene_objects`, `get_page`, `list_node_types`, `get_node_graph`, `validate_project`.
 
@@ -18,6 +18,17 @@ Write:
 - **Website:** `add_page`, `add_page_element` (incl. `scene3d` to show the 3D scene on a page), `update_page_element` (content, per-breakpoint style), `delete_page_elements`.
 - **Animation:** `add_keyframe`, `set_timeline`.
 - **Node graph:** `add_node`, `connect_nodes`, `set_node_params`, `delete_graph_items`.
+- **Website builder:**
+  - `set_theme`: font and colours.
+  - `build_website`: a whole site in one call. It takes the theme, site title and description, and pages with nested element trees, styles, tablet/mobile styles and motion. It can replace the existing pages.
+  - `animate_object`: spin, float, pulse, sway, pop-in or rise-in keyframes. Loops also turn on timeline loop and autoplay.
+  - `add_interaction`: inserts one of the editable interaction templates (`click-spin`, `scroll-camera`, `hover-grow`, `key-toggle`, `timer-pulse`).
+- **Element motion:** every element accepts `motion`, `motionTrigger` (`load`/`scroll`), `motionDelay` and `motionDuration` in `props`. See *Website builder* below.
+
+**Chat-only web tools** (`src/agent/webTools.ts`) are async, offered only when **Web** is on in the Chat, and not exposed over MCP:
+- `search_images`: free images from Openverse (Creative Commons and public domain) and Wikimedia Commons. Returns ids, titles, authors and licences.
+- `import_image`: downloads one search result into the asset library and returns its `assetId` and a credit line.
+- `search_wikipedia`: plain-text summaries with links (any language code).
 
 Guarantees, enforced in code and covered by tests (`src/agent/tools.test.ts`):
 - Arguments are checked against each tool's JSON schema (`src/agent/schema.ts`). Unknown fields are rejected.
@@ -26,7 +37,7 @@ Guarantees, enforced in code and covered by tests (`src/agent/tools.test.ts`):
 - Node types come from the live registry; parameters go through the Node Lab's `validateParams`; wires go through `connectPorts` (type checks, no loops).
 - Styles go through the website builder's sanitiser (no `url()`, `;`, braces or scripts).
 - Locked objects and elements are refused.
-- No tool runs code, reads files, imports assets or uses the network.
+- No shared tool runs code, reads files, imports assets or uses the network. Only the Chat-only web tools use the network, under the rules in *Website builder*.
 - Units: rotations in **degrees**, colours `#rrggbb`, positions in metres with +Y up.
 
 ## In-app Chat
@@ -94,6 +105,42 @@ Settings are shared with the AI Assistant (`nodeweb.ai.settings`, editor prefere
 
 The **Offline mock** provider is not an AI. It maps a few phrases ("add a red cube", "add a light", "add a camera", "add 3d scene to the page", "list objects") to real tool calls, for trying the panel and for tests.
 
+## Website builder (Chat)
+
+Ask the Chat for a website. Give it a short prompt (*“a site for my bakery in Faridabad, dark and elegant, with a 3D cake”*) or paste all your content: texts, prices, contact details. **Build a website…** in the empty Chat fills in a template to complete. The message limit is 40,000 characters.
+
+Whenever edits are allowed, the system prompt includes a builder guide. It tells the model to:
+1. Plan the pages and sections, keeping the user's text.
+2. With **Web** on, search for and import 2–8 images, add their credits to the footer, and look up facts on Wikipedia when needed.
+3. Call `build_website` once with the full plan: theme, responsive styles, and scroll-triggered motion with staggered delays.
+4. Build a 3D hero from primitives, groups, 3D text, a camera and lights inside a `scene3d` element.
+5. Animate it with `animate_object` and `add_interaction`.
+6. Validate the project and summarise what it built.
+
+The whole build is **one undo step**. Up to 40 tool rounds run per message, and one round can hold several tool calls.
+
+**Element motion** (`src/website/motion.ts`) is pure CSS, so it needs no script and passes the CSP:
+- Entrances: fade-in, fade-up, fade-down, slide-left, slide-right, zoom-in, blur-in.
+- Loops: float, pulse, sway.
+- Trigger: on page load, or on scroll into view. Scroll uses CSS scroll-driven animations (`animation-timeline: view()`); browsers without support play the entrance on load instead.
+- Everything sits inside `prefers-reduced-motion: no-preference`.
+- You can also set it by hand under **Properties → Animation** on any element.
+- It plays in Preview and the exported site, not on the editing canvas.
+
+**Web tool rules:**
+- Requests go only to `https://api.openverse.org`, `https://commons.wikimedia.org`, `https://upload.wikimedia.org` and `https://*.wikipedia.org`. Both the code (`isAllowedWebUrl`) and the desktop CSP enforce this.
+- `import_image` accepts only ids returned by `search_images` in this session, never a URL from the model.
+- Downloads must be at most 12 MB and must be PNG, JPEG or WebP by content. SVG is refused. They then pass the normal asset validation.
+- Openverse images come through Openverse's thumbnail endpoint, which keeps them on an allowed host. These images are smaller than the originals. Wikimedia images are fetched at up to 1600 px wide.
+- Search words are sent to those services. Turn **Web** off to prevent this.
+
+**What it cannot do:**
+- Download 3D model files: no free, key-less, CORS-enabled model source has been wired in. 3D content is built from primitives.
+- Browse arbitrary websites, or use general web search (that needs a paid search API key).
+- Generate code.
+- The model must support tool calling. Small local models often struggle with a plan the size of `build_website`, so use a capable model (e.g. GPT-4.1/4o, Claude, Gemini, Qwen 2.5/3 32B+, Llama 3.3 70B).
+- **Not verified here:** live calls to Openverse, Wikimedia and Wikipedia, and their CORS behaviour in the desktop webview. The sandbox cannot reach them, so tests use recorded response shapes.
+
 ## MCP server
 
 A hand-written MCP server (JSON-RPC 2.0) with the **tools** capability.
@@ -156,6 +203,7 @@ The server reads the file fresh before every tool call and writes it atomically 
 The Tauri CSP `connect-src` allows exactly:
 - any server on this computer: `http://localhost:*` and `http://127.0.0.1:*`
 - the origin of every cloud service in the catalog, plus `https://*.openai.azure.com`
+- the web-tool hosts: `https://api.openverse.org`, `https://commons.wikimedia.org`, `https://upload.wikimedia.org`, `https://*.wikipedia.org` (kept in sync by `src/agent/webTools.test.ts`)
 
 `src/ai/providers.test.ts` fails if a cloud preset is missing from either `csp` or `devCsp`, or if a blanket `https:` or `*` source is added. Any other remote host stays blocked in the desktop app on purpose (see `docs/AI_ASSISTANT.md`). The MCP server is a separate Node process and is not affected by the CSP.
 
@@ -173,7 +221,10 @@ All offline:
 - `src/agent/mcp/server.test.ts`: handshake and version negotiation, `tools/list`, `tools/call` (save and isError), JSON-RPC errors, batches, read-only mode, the file store (create, atomic write, refusing foreign JSON), Streamable HTTP over a real socket incl. origin check.
 - `src/agent/chat.test.ts`: multi-step tool loop, error feedback, edits-off refusal, malformed arguments, step limit, abort, history trimming, the OpenAI-compatible client (request shape, endpoints for Ollama/LM Studio/OpenRouter, error hints, `/models`), the mock end to end.
 - `src/ai/providers.test.ts`: catalog validity, CSP kept in sync with the catalog, connection errors (missing key, model, URL, Azure placeholder), per-service keys and persistence, migration of older settings, endpoint and auth header per service (Gemini, DeepInfra, GitHub, Azure, OpenRouter, llama.cpp), the Anthropic client (message conversion, native headers, tool_use parsing, model list), the tool-calling test, and Assistant providers for Anthropic and Azure.
-- `src/workspaces/chat/ChatPanel.test.tsx`: chat through the mock as one undo step, edits off, provider error shown, concurrent-edit protection, dock tab, every service in the picker, keys not crossing services, tool-calling test, MCP config panel, *Connect an AI…*.
+- `src/agent/siteTools.test.ts`: `build_website` covers theme, pages, nesting, responsive styles, motion, page links in the exported HTML, replace vs add, and errors that point at the failing element; it also covers `set_theme`, `animate_object` (every motion type) and `add_interaction`.
+- `src/agent/webTools.test.ts`: the host allowlist, the CSP sync, parsing of both image sources, one failing source, network errors, import only of searched ids, asset validation and deduplication, refusal of SVG and oversized files, Wikipedia, and a full Chat turn (search → import → `build_website`) with the web tools on and off.
+- `src/website/motion.test.ts`: motion parsing, generated CSS, the scroll fallback, and the stylesheet integration.
+- `src/workspaces/chat/ChatPanel.test.tsx`: chat through the mock as one undo step, edits off, provider error shown, concurrent-edit protection, dock tab, every service in the picker, keys not crossing services, tool-calling test, MCP config panel, *Connect an AI…*, Chat errors in the bug-report log, *Build a website…* and the Web toggle.
 
 **Not verified here:** real calls to any AI service (local or cloud), their CORS behaviour, and real MCP clients (no network access to them in the sandbox). The stdio and HTTP server were exercised with hand-written JSON-RPC clients.
 
@@ -181,4 +232,4 @@ All offline:
 
 - No streaming replies in Chat; the reply appears when the turn finishes.
 - No MCP resources or prompts; no live link between the MCP server and a running editor.
-- Tools cannot import assets, create effects, edit colour keyframes or reorder elements by drag.
+- Shared/MCP tools cannot import assets. The Chat can import images through the web tools, but not 3D models. No tool can create effects, edit colour keyframes or reorder elements by drag.

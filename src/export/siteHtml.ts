@@ -7,11 +7,14 @@
  *    tablet / mobile (same resolution order as the canvas: desktop ← tablet ← mobile)
  *  - runtime data (scene, timeline, node graph, asset paths) embedded as JSON
  *    in pages that contain a 3D scene; the runtime script mounts on `.nw-scene`
+ *  - element motion (entrance / loop / scroll animations) as pure CSS (website/motion.ts)
  */
 import type { Page, ProjectDocument, WebElement } from '../core/document/types';
 import { BREAKPOINT_WIDTHS } from '../core/document/types';
 import { cleanStyle, kebab } from '../website/styleKeys';
 import { BASE_ELEMENT_STYLE, elementTag, elementText, headingLevel, safeHref, safeMediaSrc } from '../website/elements';
+import { buildMotionCss } from '../website/motion';
+import { themeVars } from '../website/themeVars';
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -49,6 +52,7 @@ export function buildStylesheet(doc: ProjectDocument): string {
   const out: string[] = [
     '*,*::before,*::after{box-sizing:border-box}',
     `html,body{margin:0;padding:0}`,
+    `:root{${Object.entries(themeVars(t)).map(([k, v]) => `${k}:${v}`).join(';')}}`,
     `body{background:${cleanStyle({ background: t.background }).background ?? '#0d0e12'};color:${cleanStyle({ color: t.text }).color ?? '#fff'};font-family:${cleanStyle({ fontFamily: t.fontFamily }).fontFamily ?? 'system-ui, sans-serif'};-webkit-font-smoothing:antialiased}`,
     'img,video{max-width:100%}',
     '.nw-scene{position:relative;overflow:hidden;min-height:160px}',
@@ -69,6 +73,11 @@ export function buildStylesheet(doc: ProjectDocument): string {
   }
   if (tablet.length) out.push(`@media (max-width:${BREAKPOINT_WIDTHS.tablet}px){${tablet.join('')}}`);
   if (mobile.length) out.push(`@media (max-width:${BREAKPOINT_WIDTHS.mobile}px){${mobile.join('')}}`);
+  const motion = buildMotionCss(
+    doc.website.pages.flatMap((p) => p.elements),
+    (el) => `.${elementClass(el.id)}`,
+  );
+  if (motion) out.push(motion);
   return `${out.join('\n')}\n`;
 }
 

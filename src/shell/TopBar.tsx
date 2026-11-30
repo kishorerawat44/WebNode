@@ -1,4 +1,5 @@
-import { Bot, Redo2, Save, Settings, Undo2, Hexagon } from 'lucide-react';
+import { Bot, Bug, Redo2, Save, Settings, Undo2, Hexagon } from 'lucide-react';
+import { openBugReport, useErrorLog } from '../diagnostics/errorLog';
 import { useDocumentStore } from '../core/store/documentStore';
 import { useSessionStore } from '../core/store/sessionStore';
 import { saveCurrentProject } from '../core/files/fileActions';
@@ -25,6 +26,7 @@ export function TopBar() {
   const setWorkspace = useSessionStore((s) => s.setWorkspace);
   const setSettingsOpen = useSessionStore((s) => s.setSettingsOpen);
   const setRightDockTab = useSessionStore((s) => s.setRightDockTab);
+  const unseenErrors = useErrorLog((s) => s.unseen);
 
   const saveStatus = saving
     ? { label: 'Saving…', className: 'text-text-secondary' }
@@ -92,6 +94,18 @@ export function TopBar() {
           <Bot size={16} />
         </IconButton>
       )}
+
+      {/* Bug report (badge = errors since the report was last opened) */}
+      <span className="relative inline-flex">
+        <IconButton label={unseenErrors ? `Report a problem — ${unseenErrors} new error${unseenErrors === 1 ? '' : 's'}` : 'Report a problem'} size={16} onClick={openBugReport}>
+          <Bug size={16} className={unseenErrors ? 'text-danger' : undefined} />
+        </IconButton>
+        {unseenErrors > 0 && (
+          <span aria-hidden="true" className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-danger px-1 text-center font-numeric text-[9px] leading-[14px] text-white">
+            {unseenErrors > 99 ? '99+' : unseenErrors}
+          </span>
+        )}
+      </span>
 
       {/* Settings */}
       <IconButton label="Settings" size={16} onClick={() => setSettingsOpen(true)}>

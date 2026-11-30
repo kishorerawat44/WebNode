@@ -5,11 +5,13 @@ import { usePromptStore } from '../core/store/promptStore';
 import { useSessionStore } from '../core/store/sessionStore';
 import { useToastStore } from '../core/store/toastStore';
 import { resetBrowserStoreForTests } from '../core/persistence/browserBackend';
+import { resetErrorLogForTests } from '../diagnostics/errorLog';
 
 export function resetStores(): void {
   act(() => {
     resetDocumentStoreForTests();
     resetBrowserStoreForTests();
+    resetErrorLogForTests();
     usePromptStore.setState({ unsaved: null });
     useToastStore.setState({ toasts: [] });
     useSessionStore.setState({

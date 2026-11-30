@@ -6,6 +6,7 @@
 import type { ProjectDocument } from '../core/document/types';
 import { AGENT_TOOLS, findTool, runTool } from './tools';
 import type { ChatClient, ChatMessage, ToolSpec } from './chatClient';
+import { WEB_TOOLS, findWebTool, runWebTool, type WebToolContext } from './webTools';
 
 export interface ToolStep {
   callId: string;
@@ -25,6 +26,8 @@ export interface ChatTurnOptions {
   /** When false only read-only tools are offered and write calls are refused. */
   allowEdits: boolean;
   maxSteps?: number;
+  /** Enables the internet tools (image search/import, Wikipedia). */
+  web?: Omit<WebToolContext, 'signal'>;
   signal?: AbortSignal;
   onStep?: (step: ToolStep) => void;
 }
@@ -43,11 +46,28 @@ export interface ChatTurnResult {
 const MAX_TOOL_RESULT = 12_000;
 const MAX_HISTORY = 40;
 
-export function toolSpecs(allowEdits: boolean): ToolSpec[] {
-  return AGENT_TOOLS.filter((t) => allowEdits || t.readOnly).map((t) => ({ name: t.name, description: t.description, parameters: t.inputSchema }));
+export function toolSpecs(allowEdits: boolean, web = false): ToolSpec[] {
+  const tools = [...AGENT_TOOLS, ...(web ? WEB_TOOLS : [])];
+  return tools.filter((t) => allowEdits || t.readOnly).map((t) => ({ name: t.name, description: t.description, parameters: t.inputSchema }));
 }
 
-export function systemPrompt(doc: ProjectDocument, allowEdits: boolean): string {
+/** How to build a whole website (added to the system prompt when edits are allowed). */
+export function websiteBuilderGuide(web: boolean): string {
+  return [
+    'WEBSITE BUILDER — when the user asks for a website (from a short prompt or by pasting their content):',
+    '1. Plan the pages and sections. Use the user\'s own text where they gave it (do not drop content); otherwise write clear, specific copy. Typical sections: navigation, hero, features/services, about, gallery, testimonials, contact, footer.',
+    web
+      ? '2. Images: call search_images with short keywords for the hero and key sections, then import_image for 2–8 good results (prefer large, relevant ones). Put the returned assetId on image elements. Add the returned credit lines in a small footer text ("Image credits: …"). Use search_wikipedia only for facts about real topics.'
+      : '2. Images: internet access is off, so you cannot fetch images. Use existing image assets if any; otherwise design with colour, gradients and 3D, and tell the user they can turn on "Web" in the chat or import images in the Assets workspace.',
+    '3. Call build_website ONCE with the whole plan: theme (font, background, text, accent), siteTitle, description and every page with its full element tree. Use replaceExisting:true when the user wants a new site. Use var(--nw-accent), var(--nw-text) and var(--nw-bg) in styles so colours follow the theme. Make it responsive (sections: padding "96px 24px", maxWidth containers, flex/grid; mobileStyle for smaller fonts and single columns). Give headings and cards motion, e.g. motion "fade-up" with motionTrigger "scroll" and staggered motionDelay (0, 120, 240 ms).',
+    '4. 3D: put a scene3d element in the hero (style height "70vh" or similar). Build a relevant 3D composition from primitives (box, sphere, cylinder, cone, torus, plane), groups and 3D text with colours matching the theme; add a camera (set_scene_settings activeCameraId) and lights (ambient + directional or point); set the scene background to the theme background.',
+    '5. Animate: animate_object for loops (spin, float, pulse, sway) using the same duration for all loops, pop-in/rise-in for entrances; add_interaction for hover-grow / click-spin / scroll-camera.',
+    '6. Call validate_project, then reply with a short summary: pages, sections, images (with credits), 3D objects and animations, and remind the user to open Preview.',
+    'Work in as few tool rounds as possible (several tool calls per round are fine).',
+  ].join('\n');
+}
+
+export function systemPrompt(doc: ProjectDocument, allowEdits: boolean, web = false): string {
   const objects = doc.scene.objects.slice(0, 60).map((o) => `${o.name} (${o.kind}, id ${o.id})`).join('; ') || 'none';
   const pages = doc.website.pages.map((p) => `${p.name} (id ${p.id}${p.elements.some((e) => e.type === 'scene3d') ? ', has 3D scene' : ', no 3D scene element'})`).join('; ');
   return [
@@ -56,9 +76,12 @@ export function systemPrompt(doc: ProjectDocument, allowEdits: boolean): string 
     'Use only ids returned by tools or listed below; never invent ids. If a tool fails, read the error, fix the arguments and retry, or explain the problem.',
     'Rotations are in degrees. Colours are #rrggbb. Positions are in metres with +Y up; the ground is y=0.',
     'The 3D scene appears on a website page only inside a scene3d page element.',
-    'You cannot import files, generate code, or access the internet. Images and 3D models must be imported by the user.',
+    web
+      ? 'You can search and import free images (search_images, import_image) and look up facts (search_wikipedia). You cannot import 3D model files, browse arbitrary websites or generate code; build 3D content from primitives.'
+      : 'You cannot import files, generate code, or access the internet. Images and 3D model files must be imported by the user.',
     allowEdits ? 'Edits are allowed. All of your changes this turn become one undo step.' : 'Edits are turned OFF: you may only read the project and answer questions.',
     'Keep replies short and say what you changed.',
+    ...(allowEdits ? ['', websiteBuilderGuide(web)] : []),
     '',
     `Project “${doc.meta.name}”. Pages: ${pages}. Scene objects: ${objects}${doc.scene.objects.length > 60 ? ' …' : ''}. Active camera: ${doc.scene.activeCameraId ?? 'none'}. Node graph: ${doc.nodeGraph.nodes.length} nodes.`,
   ].join('\n');
@@ -74,8 +97,9 @@ function parseArgs(raw: string): { ok: true; value: unknown } | { ok: false; err
 }
 
 export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
-  const maxSteps = o.maxSteps ?? 12;
-  const tools = toolSpecs(o.allowEdits);
+  const maxSteps = o.maxSteps ?? 40;
+  const web = !!o.web;
+  const tools = toolSpecs(o.allowEdits, web);
   const added: ChatMessage[] = [{ role: 'user', content: o.userText }];
   const steps: ToolStep[] = [];
   let doc = o.doc;
@@ -88,7 +112,7 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
 
   for (let round = 0; round < maxSteps; round++) {
     if (o.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
-    const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(doc, o.allowEdits) }, ...history, ...added];
+    const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(doc, o.allowEdits, web) }, ...history, ...added];
     const reply = await o.client.chat(messages, tools, o.signal);
     if (!reply.toolCalls.length) {
       const text = reply.content.trim() || (changed ? 'Done.' : 'I have nothing to add.');
@@ -99,7 +123,8 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
     for (const call of reply.toolCalls) {
       if (o.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
       const parsed = parseArgs(call.function.arguments);
-      const tool = findTool(call.function.name);
+      const webTool = o.web ? findWebTool(call.function.name) : undefined;
+      const tool = findTool(call.function.name) ?? webTool;
       let result: Record<string, unknown>;
       let step: ToolStep;
       if (!parsed.ok) {
@@ -109,7 +134,7 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
         result = { error: 'Edits are turned off in the chat panel. Ask the user to enable “Allow edits”.' };
         step = { callId: call.id, name: call.function.name, args: parsed.value, ok: false, summary: 'Refused: edits are off', changed: false };
       } else {
-        const out = runTool(doc, call.function.name, parsed.value);
+        const out = webTool && o.web ? await runWebTool(doc, call.function.name, parsed.value, { ...o.web, signal: o.signal }) : runTool(doc, call.function.name, parsed.value);
         doc = out.doc;
         changed ||= out.changed;
         result = out.result;
