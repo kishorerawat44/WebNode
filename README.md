@@ -20,6 +20,7 @@ Stack: Tauri 2, React 19, TypeScript, Vite, Three.js / React Three Fiber, @xyflo
 | Preview | Real document data in desktop, tablet, mobile and full-screen modes |
 | Export | Static HTML/CSS/JS site, project package and asset package, with a validation report |
 | AI assistant | Prompt → validated node-graph proposal → review → explicit apply (one undo step). Mock (offline), Ollama and OpenAI-compatible providers |
+| Chat bot and MCP | Right dock → Chat: an AI edits scene, pages, timeline and node graph through 20 validated tools (Ollama, LM Studio, OpenRouter or any OpenAI-compatible API; one undo step per reply). The same tools are available to external AI clients over MCP: `pnpm mcp:build`, then `node dist-mcp/nodeweb-mcp.mjs --project <file>` |
 
 ## Quick start (Windows PowerShell)
 
@@ -40,6 +41,7 @@ pnpm test           # Vitest (unit, component, integration)
 pnpm typecheck
 pnpm lint
 pnpm build
+pnpm mcp:build       # MCP server → dist-mcp/nodeweb-mcp.mjs (see docs/MCP_AND_CHAT.md)
 pnpm exec playwright install chromium; pnpm test:e2e   # browser E2E
 ```
 
@@ -58,6 +60,7 @@ More detail is in `docs/SETUP.md` and `docs/TESTING.md`.
 | `docs/WEBSITE_BUILDER.md` | Elements, layout and responsive styles |
 | `docs/EXPORT_SYSTEM.md` | Preview/export pipeline and validation |
 | `docs/AI_ASSISTANT.md` | AI assistant pipeline, providers and security |
+| `docs/MCP_AND_CHAT.md` | Chat bot, MCP server, tools, client configs (LM Studio, Claude Desktop, Cursor, VS Code, Open WebUI) |
 | `docs/SETUP.md`, `docs/TESTING.md` | Environment and test guide |
 
 The isolated research labs are `node-lab/` (node engine) and `ai-lab/` (AI graph generation). The app uses them through their public APIs.

@@ -6,6 +6,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/',
+      'dist-mcp/',
       'build/',
       'target/',
       'node_modules/',

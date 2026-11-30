@@ -13,75 +13,13 @@ import { nodeRegistry } from '../../engine/registry';
 import { NUMERIC_PROPERTIES } from '../../runtime/properties';
 import { EXAMPLES, MAX_PROMPT_LENGTH } from '../../ai/aiLab';
 import { applyProposal, previewValues, runAssistant, type AssistantRun } from '../../ai/assistant';
-import { createProvider, PROVIDER_DEFAULTS, testConnection, useAISettings, type ProviderKind } from '../../ai/aiSettings';
+import { createProvider, PROVIDER_DEFAULTS, useAISettings } from '../../ai/aiSettings';
+import { AISettingsSection } from './AISettingsSection';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 
 const STATUS_ICON = { done: CheckCircle2, failed: XCircle, skipped: CircleSlash } as const;
 const STATUS_COLOR = { done: 'text-success', failed: 'text-danger', skipped: 'text-text-muted' } as const;
-
-function SettingsSection() {
-  const s = useAISettings();
-  const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
-  const [testing, setTesting] = useState(false);
-  const d = PROVIDER_DEFAULTS[s.provider];
-  return (
-    <div className="flex flex-col gap-2 border-b border-border-base p-3 text-xs" data-testid="ai-settings">
-      <label className="flex flex-col gap-1 text-text-secondary">
-        Provider
-        <select aria-label="AI provider" className="rounded-control border border-border-base bg-canvas px-1 py-1 text-text-primary" value={s.provider} onChange={(e) => s.update({ provider: e.target.value as ProviderKind })}>
-          {(Object.keys(PROVIDER_DEFAULTS) as ProviderKind[]).map((k) => (
-            <option key={k} value={k}>
-              {PROVIDER_DEFAULTS[k].label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {s.provider !== 'mock' && (
-        <>
-          <label className="flex flex-col gap-1 text-text-secondary">
-            Model
-            <input aria-label="AI model" className="rounded-control border border-border-base bg-canvas px-1.5 py-1 text-text-primary" placeholder={d.model} value={s.model} maxLength={120} onChange={(e) => s.update({ model: e.target.value })} />
-          </label>
-          <label className="flex flex-col gap-1 text-text-secondary">
-            Base URL
-            <input aria-label="AI base URL" className="rounded-control border border-border-base bg-canvas px-1.5 py-1 text-text-primary" placeholder={d.baseUrl} value={s.baseUrl} maxLength={300} onChange={(e) => s.update({ baseUrl: e.target.value })} />
-          </label>
-        </>
-      )}
-      {s.provider === 'openai-compatible' && (
-        <>
-          <label className="flex flex-col gap-1 text-text-secondary">
-            API key
-            <input aria-label="API key" type="password" autoComplete="off" className="rounded-control border border-border-base bg-canvas px-1.5 py-1 text-text-primary" value={s.apiKey} maxLength={300} onChange={(e) => s.update({ apiKey: e.target.value })} />
-          </label>
-          <label className="flex items-center gap-1.5 text-text-secondary">
-            <input type="checkbox" className="accent-accent" checked={s.rememberKey} onChange={(e) => s.update({ rememberKey: e.target.checked })} />
-            Remember key on this device (stored unencrypted in app storage)
-          </label>
-        </>
-      )}
-      <div className="flex items-center gap-2">
-        <Button
-          disabled={testing}
-          onClick={async () => {
-            setTesting(true);
-            setTest(await testConnection(useAISettings.getState()));
-            setTesting(false);
-          }}
-        >
-          {testing ? 'Testing…' : 'Test connection'}
-        </Button>
-        {test && (
-          <span className={cn('min-w-0 flex-1 break-words', test.ok ? 'text-success' : 'text-danger')} data-testid="ai-test-result">
-            {test.message}
-          </span>
-        )}
-      </div>
-      <p className="text-[11px] text-text-muted">Keys are never saved in project files. The mock provider works offline and only knows the built-in recipes. The desktop app's security policy allows local Ollama only; remote OpenAI-compatible endpoints are blocked there (they work in the browser build when the server allows CORS).</p>
-    </div>
-  );
-}
 
 export function AssistantPanel() {
   const doc = useDocumentStore((s) => s.document);
@@ -154,7 +92,7 @@ export function AssistantPanel() {
           <Settings2 size={14} />
         </button>
       </div>
-      {showSettings && <SettingsSection />}
+      {showSettings && <AISettingsSection />}
       <div className="min-h-0 flex-1 overflow-y-auto p-3 text-xs">
         <label className="flex flex-col gap-1 text-text-secondary">
           Describe an interaction or animation
