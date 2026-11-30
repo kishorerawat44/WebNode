@@ -142,6 +142,23 @@ describe('SceneGraph (three.js sync)', () => {
     expect((cube.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('8fa3ff');
   });
 
+  it('animates visibility and opacity through overrides (timeline values)', () => {
+    const d = doc();
+    const g = new SceneGraph();
+    g.sync(d.scene);
+    const cube = g.get('cube') as THREE.Mesh;
+    const mat = cube.material as THREE.MeshStandardMaterial;
+    g.applyOverrides(new Map([['cube', new Map<string, number | string>([['visible', 0.2], ['material.opacity', 0.25]])]]));
+    expect(cube.visible).toBe(false);
+    expect(mat.opacity).toBe(0.25);
+    expect(mat.transparent).toBe(true);
+    g.applyOverrides(new Map([['cube', new Map<string, number | string>([['visible', 0.8]])]]));
+    expect(cube.visible).toBe(true);
+    expect(mat.opacity).toBe(1);
+    g.applyOverrides(new Map());
+    expect(cube.visible).toBe(true);
+  });
+
   it('picks the owning object id from any descendant mesh', () => {
     const d = doc();
     const g = new SceneGraph({ helpers: true });

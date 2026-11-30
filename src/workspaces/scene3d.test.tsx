@@ -81,6 +81,21 @@ describe('outline and properties', () => {
     });
   });
 
+  it('toolbar Play runs interactions, exposes simulated scroll, and Stop resets', async () => {
+    const user = userEvent.setup();
+    render(<Viewport3D />);
+    expect(screen.queryByLabelText('Simulated scroll')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Play — run animations and interactions/ }));
+    expect(useEditorStore.getState().playing).toBe(true);
+    const scroll = screen.getByLabelText('Simulated scroll');
+    fireEvent.change(scroll, { target: { value: '0.6' } });
+    expect(useEditorStore.getState().scrollProgress).toBeCloseTo(0.6);
+    expect(screen.getByText('60%')).toBeInTheDocument();
+    act(() => useEditorStore.getState().setTime(2));
+    await user.click(screen.getByRole('button', { name: 'Stop and reset' }));
+    expect(useEditorStore.getState()).toMatchObject({ playing: false, time: 0, scrollProgress: 0 });
+  });
+
   it('outline shows the hierarchy, selects, toggles visibility/lock and renames', async () => {
     const user = userEvent.setup();
     render(<OutlinePanel />);

@@ -17,6 +17,7 @@ import { createFakeBackend, type FakeBackend } from '../test/fakeBackend';
 import { resetStores } from '../test/resetStores';
 import { WebsiteCanvas } from '../workspaces/canvas/WebsiteCanvas';
 import { PropertiesPanel } from '../workspaces/properties/PropertiesPanel';
+import { buildStylesheet } from '../export/siteHtml';
 
 let backend: FakeBackend;
 vi.mock('../core/persistence/backend', () => ({ getBackend: () => backend }));
@@ -170,6 +171,20 @@ describe('canvas UI', () => {
     expect(page().elements[1].style.fontSize).toBe('40px');
     await user.click(screen.getByRole('button', { name: 'Reset Size to inherited' }));
     expect(page().elements[1].responsive.mobile).toBeUndefined();
+  });
+
+  it('edits the theme in Properties; canvas and exported CSS use it', async () => {
+    const user = userEvent.setup();
+    render(<PropertiesPanel />);
+    fireEvent.change(screen.getByLabelText('Site background'), { target: { value: '#112233' } });
+    const font = screen.getByLabelText('Site font family');
+    await user.clear(font);
+    await user.type(font, 'Georgia, serif{Enter}');
+    const t = docs().document!.website.theme;
+    expect(t).toMatchObject({ background: '#112233', fontFamily: 'Georgia, serif' });
+    expect(buildStylesheet(docs().document!)).toContain('background:#112233');
+    docs().undo();
+    expect(docs().document!.website.theme.fontFamily).not.toBe('Georgia, serif');
   });
 });
 

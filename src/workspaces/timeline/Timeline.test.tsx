@@ -140,4 +140,31 @@ describe('timeline workspace', () => {
     expect(useEditorStore.getState().time).toBeCloseTo(1);
     expect(editorRuntime.overrides.get('cube')?.get('position.x')).toBeCloseTo(10);
   });
+
+  it('scrubs the ruler and adds a keyframe by double-clicking a lane', () => {
+    act(() => {
+      addKeyframeAt('cube', 'position.x', 0, 0);
+      addKeyframeAt('cube', 'position.x', 2, 4);
+      docs().updateDocument((d) => {
+        for (const k of d.animations.tracks[0].keyframes) k.interpolation = 'linear';
+      });
+    });
+    render(<TimelineWorkspace />);
+    const ruler = screen.getByTestId('timeline-ruler');
+    const px = screen.getByTestId('timeline-lanes').getBoundingClientRect().left; // 0 in jsdom
+    const zoom = Number((screen.getByLabelText('Timeline zoom') as HTMLInputElement).value);
+    fireEvent.pointerDown(ruler, { button: 0, clientX: px + zoom * 0.5 });
+    expect(useEditorStore.getState().time).toBeCloseTo(0.5);
+    fireEvent.pointerMove(window, { clientX: px + zoom * 1 });
+    expect(useEditorStore.getState().time).toBeCloseTo(1);
+    fireEvent.pointerUp(window);
+    fireEvent.pointerMove(window, { clientX: px + zoom * 1.5 });
+    expect(useEditorStore.getState().time).toBeCloseTo(1);
+
+    const lane = screen.getAllByTestId('keyframe')[0].parentElement!;
+    fireEvent.doubleClick(lane, { clientX: px + zoom * 1 });
+    const keys = anim().tracks[0].keyframes;
+    expect(keys).toHaveLength(3);
+    expect(keys.find((k) => Math.abs(k.time - 1) < 1e-6)?.value).toBeCloseTo(2);
+  });
 });

@@ -5,6 +5,7 @@ import { ObjectProperties } from './ObjectProperties';
 import { NodeProperties } from './NodeProperties';
 import { KeyframeProperties } from './KeyframeProperties';
 import { ElementPropertiesSlot, AssetPropertiesSlot } from './slots';
+import { SiteThemeSection } from '../canvas/SiteThemeSection';
 
 /**
  * Properties panel (§5.7) — typed editors for the current selection; every
@@ -18,6 +19,7 @@ export function PropertiesPanel() {
   let body;
   if (!selection || !document) {
     body = (
+      <>
       <div className="p-3">
         <p className="text-sm text-text-secondary">Select an object, node, section, keyframe, or asset to edit its properties.</p>
         {document && (
@@ -26,6 +28,8 @@ export function PropertiesPanel() {
           </p>
         )}
       </div>
+      {document && <SiteThemeSection doc={document} />}
+      </>
     );
   } else if (selection.kind === 'object') {
     const obj = findObject(document, selection.id);
