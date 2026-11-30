@@ -1,36 +1,19 @@
-import { useSessionStore } from '../core/store/sessionStore';
-import { Tabs } from '../ui/Tabs';
 import { ValidationPanel } from '../workspaces/validation/ValidationPanel';
 
 /**
- * Bottom dock (§4.1) — contextual panels. The Timeline and Node Editor
- * tabs route to their workspaces (real navigation); the Validation tab
- * shows the live graph/document validation summary.
+ * Bottom dock (§4.1) — contextual panel area. Milestone 3.1R: the dock
+ * hosts the Validation panel only. The former Timeline / Node Editor tabs
+ * did not show panels — they navigated the main workspace — so they were
+ * removed; those editors are available from the top-bar workspace tabs.
+ * Dockable timeline/graph panels arrive with the Phase 4 panel system.
  */
 export function BottomDock() {
-  const tab = useSessionStore((s) => s.bottomDockTab);
-  const setTab = useSessionStore((s) => s.setBottomDockTab);
-  const setWorkspace = useSessionStore((s) => s.setWorkspace);
-
   return (
-    <footer className="flex h-44 shrink-0 flex-col border-t border-border-base bg-panel">
-      <Tabs
-        items={[
-          { id: 'timeline', label: 'Timeline' },
-          { id: 'nodeEditor', label: 'Node Editor' },
-          { id: 'validation', label: 'Validation' },
-        ]}
-        active={tab}
-        onChange={(id) => {
-          if (id === 'validation') {
-            setTab('validation');
-          } else {
-            // Timeline / Node Editor tabs open their workspace in the main area.
-            setWorkspace(id as 'timeline' | 'nodeEditor');
-            setTab(id as 'timeline' | 'nodeEditor');
-          }
-        }}
-      />
+    <footer
+      className="flex h-44 shrink-0 flex-col border-t border-border-base bg-panel"
+      aria-label="Bottom dock"
+      data-testid="bottom-dock"
+    >
       <div className="min-h-0 flex-1">
         <ValidationPanel />
       </div>

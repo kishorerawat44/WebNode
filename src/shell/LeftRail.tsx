@@ -2,6 +2,7 @@ import { useSessionStore } from '../core/store/sessionStore';
 import { cn } from '../ui/cn';
 import { IconButton } from '../ui/IconButton';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { WORKSPACES } from '../workspaces/registry';
 
 /**
  * Left rail (§4.1) — context-sensitive tool area for the active
@@ -14,6 +15,8 @@ export function LeftRail() {
   const collapsed = useSessionStore((s) => s.leftRailCollapsed);
   const toggleLeftRail = useSessionStore((s) => s.toggleLeftRail);
   const workspace = useSessionStore((s) => s.workspace);
+  const entry = WORKSPACES.find((item) => item.id === workspace);
+  const label = entry?.tooltip ?? 'current';
 
   return (
     <aside
@@ -36,10 +39,14 @@ export function LeftRail() {
       </div>
       <div className="flex-1 p-2">
         {collapsed ? (
-          <p className="px-1 text-[10px] leading-tight text-text-muted">{workspace}</p>
+          entry && (
+            <span className="flex justify-center text-text-muted" title={`${label} — tools arrive later`}>
+              <entry.icon size={16} aria-label={label} />
+            </span>
+          )
         ) : (
           <p className="px-1 text-xs leading-relaxed text-text-muted">
-            Context tools for the {workspace} workspace arrive with its implementation phase.
+            Context tools for the {label.toLowerCase()} arrive with its implementation phase.
           </p>
         )}
       </div>

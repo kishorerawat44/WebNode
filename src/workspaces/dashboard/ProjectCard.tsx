@@ -1,20 +1,34 @@
-import { Folder, Trash2 } from 'lucide-react';
-import type { ProjectSummary } from '../../core/persistence/types';
+import { AlertTriangle, Folder, Trash2, X } from 'lucide-react';
+import type { ProjectRemoval, ProjectSummary } from '../../core/persistence/types';
 import { cn } from '../../ui/cn';
 
 interface ProjectCardProps {
   project: ProjectSummary;
+  /** How removal works for the active backend (delete vs forget). */
+  removal: ProjectRemoval;
+  /** True when this project is the one currently open. */
+  isOpen: boolean;
   onOpen: (project: ProjectSummary) => void;
-  onDelete: (project: ProjectSummary) => void;
+  onRemove: (project: ProjectSummary) => void;
 }
 
-/** Project card (§5.1): name, modified date, counts; hover reveals actions. */
-export function ProjectCard({ project, onOpen, onDelete }: ProjectCardProps) {
-  const modified = new Date(project.modified).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * Project card (§5.1): name, modified date, content counts (scene objects,
+ * website sections, graph nodes — the real document collections), and the
+ * file location on desktop. Unreadable projects stay listed with the
+ * reason, so the user can see what happened and remove the entry.
+ */
+export function ProjectCard({ project, removal, isOpen, onOpen, onRemove }: ProjectCardProps) {
+  const modified =
+    project.modified > 0
+      ? new Date(project.modified).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+      : 'Unknown date';
+  const removeLabel = removal === 'delete' ? `Delete project ${project.name}` : `Remove ${project.name} from recent projects`;
+  const removeBlocked = removal === 'delete' && isOpen;
 
   return (
     <div
@@ -28,14 +42,32 @@ export function ProjectCard({ project, onOpen, onDelete }: ProjectCardProps) {
         aria-label={`Open project ${project.name}`}
       >
         <div className="mb-3 flex h-16 w-full items-center justify-center rounded-panel border border-dashed border-border-base bg-canvas text-text-muted">
-          <Folder size={24} />
+          {project.counts ? <Folder size={24} /> : <AlertTriangle size={24} className="text-warning" />}
         </div>
-        <h3 className="text-sm font-semibold text-text-primary">{project.name}</h3>
-        <p className="mt-0.5 text-xs text-text-muted">{modified}</p>
-        <p className="mt-1 font-numeric text-xs text-text-secondary">
-          {project.counts.scenes} scenes · {project.counts.sections} sections ·{' '}
-          {project.counts.nodes} nodes
-        </p>
+        <h3 className="flex w-full items-center gap-2 text-sm font-semibold text-text-primary">
+          <span className="truncate">{project.name}</span>
+          {isOpen && (
+            <span className="shrink-0 rounded-control bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+              Open
+            </span>
+          )}
+        </h3>
+        <p className="mt-0.5 text-xs text-text-muted">Modified {modified}</p>
+        {project.counts ? (
+          <p className="mt-1 font-numeric text-xs text-text-secondary" data-testid="project-counts">
+            {plural(project.counts.objects, 'object')} · {plural(project.counts.sections, 'section')} ·{' '}
+            {plural(project.counts.nodes, 'node')}
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-warning" role="note">
+            Can’t be read: {project.unavailableReason ?? 'unknown problem'}
+          </p>
+        )}
+        {project.path && (
+          <p className="mt-1 w-full truncate text-[11px] text-text-muted" title={project.path}>
+            {project.path}
+          </p>
+        )}
       </button>
       <div
         className={cn(
@@ -52,12 +84,13 @@ export function ProjectCard({ project, onOpen, onDelete }: ProjectCardProps) {
         </button>
         <button
           type="button"
-          onClick={() => onDelete(project)}
-          aria-label={`Delete project ${project.name}`}
-          title={`Delete ${project.name}`}
-          className="ml-auto rounded-control p-1 text-text-muted hover:bg-hover hover:text-danger"
+          onClick={() => onRemove(project)}
+          disabled={removeBlocked}
+          aria-label={removeLabel}
+          title={removeBlocked ? 'Close this project before deleting it' : removeLabel}
+          className="ml-auto rounded-control p-1 text-text-muted hover:bg-hover hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Trash2 size={14} />
+          {removal === 'delete' ? <Trash2 size={14} /> : <X size={14} />}
         </button>
       </div>
     </div>

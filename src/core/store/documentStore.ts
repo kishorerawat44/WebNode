@@ -3,222 +3,305 @@
  *
  * All project state lives in the document model. Every mutating action
  * goes through this store; UI components read it via selectors and never
- * mutate engine/document state directly. `dirty` is derived by comparing
- * the serialized document against the last persisted snapshot, so the
- * save status in the shell is always truthful.
+ * mutate document state directly. UI/session state (selection, workspace,
+ * dialogs, density) lives in sessionStore and never enters history.
+ *
+ * History rules (Milestone 3.1R, finding G):
+ *  - Only real document edits create undo entries; an edit that changes
+ *    nothing (same content) is ignored.
+ *  - Save / Save As / Open / New never create undo entries. Save As renames
+ *    the project to its new identity across the whole history (rebase), so
+ *    undo can never resurrect the old name or corrupt the saved state.
+ *  - `dirty` compares document *content* with the last persisted content.
+ *    The volatile `meta.updatedAt` timestamp is excluded, so undoing back to
+ *    the saved state (or redoing to it) is reported as clean.
+ *
+ * File operations return a FileOpResult instead of throwing; a user
+ * cancelling a dialog is 'cancelled', never an error. While one file
+ * operation is in flight, others return 'unavailable' (no duplicate
+ * dialogs, no interleaved writes).
  */
 import { create } from 'zustand';
 import { getBackend } from '../persistence/backend';
+import { describePersistenceError, toPersistenceError } from '../persistence/errors';
 import type { ProjectRef } from '../persistence/types';
 import { createEmptyProject } from '../document/factory';
 import type { ProjectDocument } from '../document/types';
-import { serializeDocument } from '../document/serialize';
 import { DocumentHistory } from '../history/history';
-import { createId } from '../document/ids';
+
+/** Outcome of a file operation. */
+export type FileOpResult = 'ok' | 'cancelled' | 'failed' | 'unavailable';
+
+/** The file operation currently in flight, if any. */
+export type BusyState = 'creating' | 'opening' | 'saving' | null;
 
 const history = new DocumentHistory();
 
-interface DocumentStoreState {
-  document: ProjectDocument | null;
-  /** Reference to the stored project file (null when unsaved/new). */
-  projectRef: ProjectRef | null;
-  /** True when the document differs from the last persisted state. */
-  dirty: boolean;
-  /** True while a save operation is in flight. */
-  saving: boolean;
-  /** Error from the last failed load/save (cleared by the next action). */
-  loadError: string | null;
-  /** Serialized document as last persisted (source of truth for `dirty`). */
-  savedSnapshot: string | null;
-
-  /** Create a new project, persist it, and open it. */
-  createProject: (name: string) => Promise<boolean>;
-  /** Open a stored project by reference. */
-  openProject: (ref: ProjectRef) => Promise<boolean>;
-  /** Save the current document to its stored location. */
-  saveProject: () => Promise<boolean>;
-  /** Save the current document to a new location/name. */
-  saveProjectAs: (name: string) => Promise<boolean>;
-  /** Close the current project (returns to the Dashboard). */
-  closeProject: () => void;
-  /** Apply a mutation to the document (undoable, marks dirty). */
-  updateDocument: (mutator: (doc: ProjectDocument) => void) => void;
-  /** Rename the current project (undoable, marks dirty). */
-  setProjectName: (name: string) => void;
-  undo: () => void;
-  redo: () => void;
-  canUndo: () => boolean;
-  canRedo: () => boolean;
-  clearError: () => void;
+/**
+ * Content identity of a document for dirty tracking and no-op detection:
+ * the serialized document without the volatile `meta.updatedAt`.
+ */
+export function documentContentKey(doc: ProjectDocument): string {
+  return JSON.stringify({ ...doc, meta: { ...doc.meta, updatedAt: 0 } });
 }
 
 function cloneDocument(doc: ProjectDocument): ProjectDocument {
   return JSON.parse(JSON.stringify(doc)) as ProjectDocument;
 }
 
-function isDirtyRelativeTo(snapshot: string, doc: ProjectDocument): boolean {
-  return serializeDocument(doc) !== snapshot;
+function withName(doc: ProjectDocument, name: string): ProjectDocument {
+  return doc.meta.name === name ? doc : { ...doc, meta: { ...doc.meta, name } };
 }
 
-export const useDocumentStore = create<DocumentStoreState>((set, get) => ({
-  document: null,
-  projectRef: null,
-  dirty: false,
-  saving: false,
-  loadError: null,
-  savedSnapshot: null,
+function errorMessage(error: unknown): string {
+  return toPersistenceError(error).message || describePersistenceError('io');
+}
 
-  async createProject(name) {
-    try {
-      const doc = createEmptyProject(name);
-      const ref = await getBackend().createProject(doc.meta.name, doc);
-      history.reset(doc);
-      set({
-        document: doc,
-        projectRef: ref,
-        dirty: false,
-        loadError: null,
-        saving: false,
-        savedSnapshot: serializeDocument(doc),
-      });
-      return true;
-    } catch (error) {
-      set({ loadError: (error as Error).message });
-      return false;
-    }
-  },
+interface DocumentStoreState {
+  document: ProjectDocument | null;
+  /** Where the open project is stored (null when no project is open). */
+  projectRef: ProjectRef | null;
+  /** True when the document content differs from the last persisted content. */
+  dirty: boolean;
+  /** The file operation in flight (drives disabled states and "Saving…"). */
+  busy: BusyState;
+  /** Message of the last failed file operation (cleared by the next one). */
+  loadError: string | null;
+  /** Content key of the last persisted document (source of truth for `dirty`). */
+  savedKey: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
 
-  async openProject(ref) {
-    try {
-      const doc = await getBackend().openProject(ref);
-      history.reset(doc);
-      set({
-        document: doc,
-        projectRef: ref,
-        dirty: false,
-        loadError: null,
-        saving: false,
-        savedSnapshot: serializeDocument(doc),
-      });
-      return true;
-    } catch (error) {
-      set({ loadError: (error as Error).message });
-      return false;
-    }
-  },
+  /** Create a new project, persist it (desktop: asks where), and open it. */
+  createProject: (name: string) => Promise<FileOpResult>;
+  /** Open a stored project by reference (Dashboard). */
+  openProject: (ref: ProjectRef) => Promise<FileOpResult>;
+  /** "Open…": let the user pick a project file, then open it. */
+  openProjectFile: () => Promise<FileOpResult>;
+  /** Save the current document to its current location. */
+  saveProject: () => Promise<FileOpResult>;
+  /**
+   * "Save As…": write the document to a new location. Desktop: native save
+   * dialog (the project takes the chosen file name). Browser: `name` is
+   * the new project name (required).
+   */
+  saveProjectAs: (name?: string) => Promise<FileOpResult>;
+  /** Close the current project (callers guard unsaved changes first). */
+  closeProject: () => void;
+  /** Apply an undoable edit. No-op edits create no history entry. */
+  updateDocument: (mutator: (doc: ProjectDocument) => void) => void;
+  /** Rename the current project (an undoable edit). */
+  setProjectName: (name: string) => void;
+  undo: () => void;
+  redo: () => void;
+  clearError: () => void;
+}
 
-  async saveProject() {
-    const { document, projectRef } = get();
-    if (!document || !projectRef) {
-      set({ loadError: 'Nothing to save — no project is open' });
-      return false;
-    }
-    try {
-      set({ saving: true, loadError: null });
-      const doc = cloneDocument(document);
-      doc.meta.updatedAt = Date.now();
-      await getBackend().saveProject(projectRef, doc);
-      set({
-        document: doc,
-        dirty: false,
-        saving: false,
-        savedSnapshot: serializeDocument(doc),
-      });
-      return true;
-    } catch (error) {
-      set({ saving: false, loadError: (error as Error).message });
-      return false;
-    }
-  },
+export const useDocumentStore = create<DocumentStoreState>((set, get) => {
+  const historyFlags = () => {
+    const state = history.state();
+    return { canUndo: state.canUndo, canRedo: state.canRedo };
+  };
 
-  async saveProjectAs(name) {
-    const { document } = get();
-    if (!document) return false;
-    try {
-      const backend = getBackend();
-      const newName = name.trim();
-      if (!newName) {
-        set({ loadError: 'Project name cannot be empty' });
-        return false;
-      }
-      // Tauri: native save-as dialog. Browser: new stored reference.
-      const ref: ProjectRef | null =
-        backend.kind === 'tauri' && backend.pickSavePath
-          ? (await backend.pickSavePath(`${newName}.json`))
-          : { id: createId('proj'), name: newName };
-      if (!ref) {
-        // Cancelled — keep the original document untouched.
-        return false;
-      }
-      const doc = cloneDocument(document);
-      doc.meta.name = newName;
-      doc.meta.updatedAt = Date.now();
-      await backend.saveProject(ref, doc);
-      history.push(document);
-      set({
-        document: doc,
-        projectRef: ref,
-        dirty: false,
-        loadError: null,
-        saving: false,
-        savedSnapshot: serializeDocument(doc),
-      });
-      return true;
-    } catch (error) {
-      set({ loadError: (error as Error).message });
-      return false;
-    }
-  },
+  const isDirty = (doc: ProjectDocument | null, savedKey: string | null) =>
+    doc !== null && savedKey !== null && documentContentKey(doc) !== savedKey;
 
-  closeProject() {
-    history.reset(get().document ?? createEmptyProject(''));
+  /** Install a freshly loaded/created document with clean history. */
+  const loadDocument = (doc: ProjectDocument, ref: ProjectRef) => {
+    history.reset(doc);
     set({
-      document: null,
-      projectRef: null,
+      document: doc,
+      projectRef: ref,
       dirty: false,
+      busy: null,
       loadError: null,
-      savedSnapshot: null,
+      savedKey: documentContentKey(doc),
+      ...historyFlags(),
     });
-  },
+  };
 
-  updateDocument(mutator) {
-    const { document, savedSnapshot } = get();
-    if (!document) return;
-    history.push(document);
-    const next = cloneDocument(document);
-    mutator(next);
-    next.meta.updatedAt = Date.now();
-    set({ document: next, dirty: isDirtyRelativeTo(savedSnapshot ?? '', next) });
-  },
+  const fail = (error: unknown): FileOpResult => {
+    set({ busy: null, loadError: errorMessage(error) });
+    return 'failed';
+  };
 
-  setProjectName(name) {
-    get().updateDocument((doc) => {
-      doc.meta.name = name;
-    });
-  },
+  return {
+    document: null,
+    projectRef: null,
+    dirty: false,
+    busy: null,
+    loadError: null,
+    savedKey: null,
+    canUndo: false,
+    canRedo: false,
 
-  undo() {
-    const { document, savedSnapshot } = get();
-    if (!document) return;
-    const previous = history.undo(document);
-    if (previous) {
-      set({ document: previous, dirty: isDirtyRelativeTo(savedSnapshot ?? '', previous) });
-    }
-  },
+    async createProject(name) {
+      if (get().busy) return 'unavailable';
+      set({ busy: 'creating', loadError: null });
+      try {
+        const doc = createEmptyProject(name);
+        const ref = await getBackend().createProject(doc.meta.name, doc);
+        if (!ref) {
+          set({ busy: null });
+          return 'cancelled';
+        }
+        loadDocument(doc, { ...ref, name: doc.meta.name });
+        return 'ok';
+      } catch (error) {
+        return fail(error);
+      }
+    },
 
-  redo() {
-    const { document, savedSnapshot } = get();
-    if (!document) return;
-    const next = history.redo(document);
-    if (next) {
-      set({ document: next, dirty: isDirtyRelativeTo(savedSnapshot ?? '', next) });
-    }
-  },
+    async openProject(ref) {
+      if (get().busy) return 'unavailable';
+      set({ busy: 'opening', loadError: null });
+      try {
+        const doc = await getBackend().openProject(ref);
+        loadDocument(doc, { ...ref, name: doc.meta.name });
+        return 'ok';
+      } catch (error) {
+        return fail(error);
+      }
+    },
 
-  canUndo: () => history.state().canUndo,
-  canRedo: () => history.state().canRedo,
+    async openProjectFile() {
+      if (get().busy) return 'unavailable';
+      set({ busy: 'opening', loadError: null });
+      try {
+        const backend = getBackend();
+        const ref = await backend.pickProjectFile();
+        if (!ref) {
+          set({ busy: null });
+          return 'cancelled';
+        }
+        const doc = await backend.openProject(ref);
+        loadDocument(doc, { ...ref, name: doc.meta.name });
+        return 'ok';
+      } catch (error) {
+        return fail(error);
+      }
+    },
 
-  clearError() {
-    set({ loadError: null });
-  },
-}));
+    async saveProject() {
+      const { document, projectRef, busy } = get();
+      if (!document || !projectRef || busy) return 'unavailable';
+      set({ busy: 'saving', loadError: null });
+      try {
+        const saved: ProjectDocument = { ...document, meta: { ...document.meta, updatedAt: Date.now() } };
+        await getBackend().saveProject(projectRef, saved);
+        const savedKey = documentContentKey(saved);
+        const current = get().document;
+        if (current === document) {
+          set({ document: saved, savedKey, dirty: false, busy: null });
+        } else {
+          // Edited while the save was in flight: keep the newer edits.
+          set({ savedKey, dirty: isDirty(current, savedKey), busy: null });
+        }
+        return 'ok';
+      } catch (error) {
+        return fail(error);
+      }
+    },
+
+    async saveProjectAs(name) {
+      const { document, busy } = get();
+      if (!document || busy) return 'unavailable';
+      set({ busy: 'saving', loadError: null });
+      try {
+        const backend = getBackend();
+        const ref = await backend.pickSavePath(name ?? document.meta.name);
+        if (!ref) {
+          set({ busy: null });
+          return 'cancelled';
+        }
+        const newName = ref.name.trim() || document.meta.name;
+        const named = withName(document, newName);
+        const saved: ProjectDocument = { ...named, meta: { ...named.meta, updatedAt: Date.now() } };
+        await backend.saveProject(ref, saved);
+
+        // The new identity applies to the whole history; no entry is added,
+        // and steps that only differed by the old name are dropped.
+        history.rebase((doc) => withName(doc, newName));
+        const savedKey = documentContentKey(saved);
+        const current = get().document;
+        const nextDocument = current === document || !current ? saved : withName(current, newName);
+        history.compact(documentContentKey, nextDocument);
+        set({
+          document: nextDocument,
+          projectRef: { ...ref, name: newName },
+          savedKey,
+          dirty: isDirty(nextDocument, savedKey),
+          busy: null,
+          ...historyFlags(),
+        });
+        return 'ok';
+      } catch (error) {
+        return fail(error);
+      }
+    },
+
+    closeProject() {
+      const doc = get().document;
+      if (doc) history.reset(doc);
+      set({
+        document: null,
+        projectRef: null,
+        dirty: false,
+        loadError: null,
+        savedKey: null,
+        canUndo: false,
+        canRedo: false,
+      });
+    },
+
+    updateDocument(mutator) {
+      const { document, savedKey } = get();
+      if (!document) return;
+      const next = cloneDocument(document);
+      mutator(next);
+      if (documentContentKey(next) === documentContentKey(document)) return; // no-op edit
+      next.meta.updatedAt = Date.now();
+      history.push(document);
+      set({ document: next, dirty: isDirty(next, savedKey), ...historyFlags() });
+    },
+
+    setProjectName(name) {
+      get().updateDocument((doc) => {
+        doc.meta.name = name;
+      });
+    },
+
+    undo() {
+      const { document, savedKey } = get();
+      if (!document) return;
+      const previous = history.undo(document);
+      if (previous) set({ document: previous, dirty: isDirty(previous, savedKey), ...historyFlags() });
+    },
+
+    redo() {
+      const { document, savedKey } = get();
+      if (!document) return;
+      const next = history.redo(document);
+      if (next) set({ document: next, dirty: isDirty(next, savedKey), ...historyFlags() });
+    },
+
+    clearError() {
+      set({ loadError: null });
+    },
+  };
+});
+
+/** Test hook: reset the store and its history to the initial state. */
+export function resetDocumentStoreForTests(): void {
+  history.reset(createEmptyProject('reset'));
+  useDocumentStore.setState({
+    document: null,
+    projectRef: null,
+    dirty: false,
+    busy: null,
+    loadError: null,
+    savedKey: null,
+    canUndo: false,
+    canRedo: false,
+  });
+}
