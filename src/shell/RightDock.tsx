@@ -1,11 +1,14 @@
-import { useSessionStore } from '../core/store/sessionStore';
+import { lazy, Suspense } from 'react';
+import { useSessionStore, type RightDockTab } from '../core/store/sessionStore';
 import { Tabs } from '../ui/Tabs';
 import { PropertiesPanel } from '../workspaces/properties/PropertiesPanel';
 import { OutlinePanel } from '../workspaces/outline/OutlinePanel';
 import { AssetsDockPanel } from '../workspaces/assets/AssetsDockPanel';
+// Lazy: the assistant pulls in the AI Lab, kept out of the main chunk.
+const AssistantPanel = lazy(() => import('../workspaces/assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })));
 
 /**
- * Right dock (§4.1) — Properties / Outline / Assets tabs. Properties is
+ * Right dock (§4.1) — Properties / Outline / Assets / AI tabs. Properties is
  * the context panel for the current selection; the dock is collapsible
  * via the session store's tab state.
  */
@@ -20,14 +23,20 @@ export function RightDock() {
           { id: 'properties', label: 'Properties' },
           { id: 'outline', label: 'Outline' },
           { id: 'assets', label: 'Assets' },
+          { id: 'ai', label: 'AI' },
         ]}
         active={tab}
-        onChange={(id) => setTab(id as 'properties' | 'outline' | 'assets')}
+        onChange={(id) => setTab(id as RightDockTab)}
       />
       <div className="min-h-0 flex-1">
         {tab === 'properties' && <PropertiesPanel />}
         {tab === 'outline' && <OutlinePanel />}
         {tab === 'assets' && <AssetsDockPanel />}
+        {tab === 'ai' && (
+          <Suspense fallback={<p className="p-3 text-xs text-text-muted">Loading assistant…</p>}>
+            <AssistantPanel />
+          </Suspense>
+        )}
       </div>
     </aside>
   );

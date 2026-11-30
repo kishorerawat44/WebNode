@@ -24,6 +24,8 @@ export type SelectionKind =
   | 'keyframe'
   | 'asset';
 
+export type RightDockTab = 'properties' | 'outline' | 'assets' | 'ai';
+
 export interface Selection {
   kind: SelectionKind;
   id: string;
@@ -68,7 +70,7 @@ interface SessionStoreState {
   /** Every selected id (same kind as `selection`); the primary is included. */
   selected: string[];
   /** Active tab of the right dock. */
-  rightDockTab: 'properties' | 'outline' | 'assets';
+  rightDockTab: RightDockTab;
   /** Left rail collapsed to icon-only. */
   leftRailCollapsed: boolean;
   /** App density preference (persisted as an app preference). */
@@ -84,7 +86,7 @@ interface SessionStoreState {
   toggleSelect: (selection: Selection) => void;
   /** Replace the selection with several ids of one kind (box select, select all). */
   selectMany: (kind: SelectionKind, ids: string[]) => void;
-  setRightDockTab: (tab: 'properties' | 'outline' | 'assets') => void;
+  setRightDockTab: (tab: RightDockTab) => void;
   toggleLeftRail: () => void;
   setDensity: (density: Density) => void;
   setSettingsOpen: (open: boolean) => void;
