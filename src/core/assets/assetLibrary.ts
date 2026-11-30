@@ -8,32 +8,13 @@ import { useDocumentStore } from '../store/documentStore';
 import { blobStore } from './assetStore';
 import { AssetFormatError, inspectAsset, sha256Hex } from './formats';
 
+export { assetUsages, type AssetUsage } from './usages';
+
 export interface ImportResult {
   name: string;
   status: 'added' | 'duplicate' | 'error';
   assetId?: string;
   message?: string;
-}
-
-export interface AssetUsage {
-  kind: 'texture' | 'normalMap' | 'model' | 'element';
-  ownerId: string;
-  ownerName: string;
-}
-
-export function assetUsages(doc: ProjectDocument, assetId: string): AssetUsage[] {
-  const out: AssetUsage[] = [];
-  for (const o of doc.scene.objects) {
-    if (o.material?.map === assetId) out.push({ kind: 'texture', ownerId: o.id, ownerName: o.name });
-    if (o.material?.normalMap === assetId) out.push({ kind: 'normalMap', ownerId: o.id, ownerName: o.name });
-    if (o.model?.assetId === assetId) out.push({ kind: 'model', ownerId: o.id, ownerName: o.name });
-  }
-  for (const page of doc.website.pages) {
-    for (const el of page.elements) {
-      if (el.props.assetId === assetId) out.push({ kind: 'element', ownerId: el.id, ownerName: el.name });
-    }
-  }
-  return out;
 }
 
 async function readBytes(file: Blob): Promise<Uint8Array> {
@@ -57,6 +38,7 @@ export async function describeFile(file: File, id = createId('asset')): Promise<
     ...(info.height !== undefined ? { height: info.height } : {}),
     ...(info.animations ? { animations: info.animations } : {}),
     ...(info.nodeCount !== undefined ? { nodeCount: info.nodeCount } : {}),
+    ...(info.bounds ? { bounds: info.bounds } : {}),
   };
   return { asset, blob: new Blob([bytes as unknown as BlobPart], { type: info.mime }) };
 }

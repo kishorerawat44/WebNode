@@ -5,6 +5,7 @@
  * resolution rules (see src/export/siteHtml.ts).
  */
 import { createElement as h, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { themeVars } from './themeVars';
 import { Box } from 'lucide-react';
 import type { BreakpointKey, Page, WebElement, WebsiteTheme } from '../core/document/types';
 import { resolveStyle } from './styleKeys';
@@ -45,7 +46,7 @@ export function PageView({ page, theme, breakpoint, assetUrl, selected = [], onS
   };
   return (
     <div
-      style={{ background: theme.background, color: theme.text, fontFamily: theme.fontFamily, minHeight: '100%' }}
+      style={{ ...themeVars(theme), background: theme.background, color: theme.text, fontFamily: theme.fontFamily, minHeight: '100%' }}
       data-testid="page-view"
     >
       {page.root.map(render)}

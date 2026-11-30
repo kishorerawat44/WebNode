@@ -13,6 +13,7 @@ import { CheckField, Row, Section, SelectField, TextField } from '../../ui/field
 import { resolveStyle, styleSource, type StyleKey } from '../../website/styleKeys';
 import { isContainer } from '../../website/elementOps';
 import { setElementProp, setStyle, updateElement, outdentSelected } from './canvasActions';
+import { MotionSection } from './MotionSection';
 
 type StyleControl = { key: StyleKey; label: string; options?: readonly string[]; placeholder?: string };
 
@@ -205,6 +206,8 @@ export function ElementProperties({ doc, id }: { doc: ProjectDocument; id: strin
         )}
         {!text && !['image', 'video', 'scene3d'].includes(el.type) && <p className="text-[11px] text-text-muted">No content settings — add child elements on the canvas.</p>}
       </Section>
+
+      <MotionSection el={el} />
 
       <p className="px-3 pt-2 text-[11px] text-text-muted" data-testid="style-breakpoint">
         Styles for <strong className="text-text-secondary">{bp}</strong>

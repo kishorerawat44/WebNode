@@ -2,7 +2,7 @@
 
 ## Import
 
-You can import from the Assets workspace or dock (file picker, or drag files onto the browser), or from material and image fields.
+You can import from the Assets workspace or dock (file picker, or drag files onto the browser), from material and image fields, or by attaching files in the Chat (📎 or drop; `docs/MCP_AND_CHAT.md` § Your files in the Chat).
 
 - **Detection:** `src/core/assets/formats.ts` identifies each file by its **content** (magic bytes or JSON structure), not by its extension.
 
@@ -10,7 +10,7 @@ You can import from the Assets workspace or dock (file picker, or drag files ont
   |---|---|---|
   | PNG, JPEG, WebP | image | dimensions read from the headers |
   | SVG | image | parsed as XML, size from the viewBox or width/height |
-  | GLB | model | self-contained only (external URIs rejected); clip names and node count read |
+  | GLB | model | self-contained only (external URIs rejected); clip names, node count and bounding box read |
   | glTF | model | embedded `data:` buffers and images only |
 
 - **Size limit:** at most 100 MB per file (`MAX_ASSET_BYTES`).
@@ -18,7 +18,7 @@ You can import from the Assets workspace or dock (file picker, or drag files ont
 
 ## Storage
 
-- **Metadata:** `doc.assets[]` holds metadata only: id, name, kind, mime, size, SHA-256 hash, dimensions and clip names.
+- **Metadata:** `doc.assets[]` holds metadata only: id, name, kind, mime, size, SHA-256 hash, dimensions, clip names and, for models, `bounds` (`{ min, max }` in model units, from the POSITION accessor min/max through the default scene's node transforms; `src/core/assets/modelBounds.ts`). Skinning and morph targets are not applied. Models imported before bounds existed have none until re-imported (replace the file).
 - **Bytes:** stored in IndexedDB `nodeweb-assets`, keyed by SHA-256 (`src/core/assets/assetStore.ts`), so identical files are stored once. An in-memory fallback is used when IndexedDB is unavailable.
 - **Replace** keeps the asset id, so every reference updates.
 - **Delete** asks for confirmation and lists where the asset is used.
@@ -32,7 +32,7 @@ The exported site copies the used assets to `assets/<hash16>.<ext>`.
 
 ## Tests
 
-- `src/core/assets/*.test.ts`: format detection, the store and the library.
+- `src/core/assets/*.test.ts`: format detection, the store, the library and model bounds (`modelBounds.test.ts`).
 - `src/workspaces/scene3d.test.tsx`: picker import, metadata, add model, delete, invalid files.
 - `src/export/projectPackage.test.tsx`: package round trip and hash verification.
 

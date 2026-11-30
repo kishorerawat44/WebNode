@@ -173,6 +173,33 @@ describe('canvas UI', () => {
     expect(page().elements[1].responsive.mobile).toBeUndefined();
   });
 
+  it('sets element animation in Properties; exported CSS animates it', async () => {
+    const user = userEvent.setup();
+    let id = '';
+    act(() => {
+      docs().updateDocument((d) => {
+        const p = d.website.pages[0];
+        const s = addElement(p, 'section', null);
+        id = addElement(p, 'heading', s.id).id;
+      });
+      useSessionStore.getState().select({ kind: 'section', id });
+    });
+    render(<PropertiesPanel />);
+    expect(screen.queryByLabelText('Animation start')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Animation effect'), 'fade-up');
+    await user.selectOptions(screen.getByLabelText('Animation start'), 'scroll');
+    const delay = screen.getByLabelText('Animation delay');
+    await user.clear(delay);
+    await user.type(delay, '250{Enter}');
+    expect(page().elements[1].props).toMatchObject({ motion: 'fade-up', motionTrigger: 'scroll', motionDelay: 250 });
+    const css = buildStylesheet(docs().document!);
+    expect(css).toContain('@keyframes nw-fade-up');
+    expect(css).toContain('animation-timeline:view()');
+    await user.selectOptions(screen.getByLabelText('Animation effect'), '');
+    expect(buildStylesheet(docs().document!)).not.toContain('nw-fade-up');
+    expect(screen.queryByLabelText('Animation start')).not.toBeInTheDocument();
+  });
+
   it('edits the theme in Properties; canvas and exported CSS use it', async () => {
     const user = userEvent.setup();
     render(<PropertiesPanel />);

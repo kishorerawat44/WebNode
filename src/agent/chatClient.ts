@@ -19,10 +19,41 @@ export interface ToolCall {
   function: { name: string; arguments: string };
 }
 
+/** User message parts: text and (for vision models) base64 images. */
+export type ContentPart = { type: 'text'; text: string } | { type: 'image'; mime: string; data: string; name?: string };
+
 export type ChatMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string | ContentPart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string };
+
+/** Plain text of a message content (images become “[image: name]”). */
+export function messageText(content: string | ContentPart[] | null): string {
+  if (content === null) return '';
+  if (typeof content === 'string') return content;
+  return content.map((p) => (p.type === 'text' ? p.text : `[image: ${p.name ?? 'attached image'}]`)).join('\n');
+}
+
+export function hasImages(messages: readonly ChatMessage[]): boolean {
+  return messages.some((m) => m.role === 'user' && typeof m.content !== 'string' && m.content.some((p) => p.type === 'image'));
+}
+
+/** Replace image parts with a text note (for models without vision, and for older history). */
+export function withoutImages(messages: readonly ChatMessage[]): ChatMessage[] {
+  return messages.map((m) => (m.role === 'user' && typeof m.content !== 'string' ? { role: 'user', content: messageText(m.content) } : m));
+}
+
+/** OpenAI wire format: image parts become `image_url` data URLs. */
+export function toOpenAIMessages(messages: readonly ChatMessage[]): unknown[] {
+  return messages.map((m) => {
+    if (m.role !== 'user' || typeof m.content === 'string') return m;
+    return {
+      role: 'user',
+      content: m.content.map((p) => (p.type === 'text' ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: `data:${p.mime};base64,${p.data}` } })),
+    };
+  });
+}
 
 export interface ToolSpec {
   name: string;
@@ -183,7 +214,7 @@ export function createOpenAIChatClient(o: OpenAIChatOptions): ChatClient {
         headers,
         body: {
           model: o.model,
-          messages,
+          messages: toOpenAIMessages(messages),
           temperature: 0.2,
           stream: false,
           ...(tools.length ? { tools: tools.map((t) => ({ type: 'function', function: t })), tool_choice: 'auto' } : {}),
@@ -205,6 +236,7 @@ export function createOpenAIChatClient(o: OpenAIChatOptions): ChatClient {
 
 type AnthropicBlock =
   | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; tool_use_id: string; content: string };
 
@@ -220,7 +252,16 @@ export function toAnthropicMessages(messages: readonly ChatMessage[]): { system:
   };
   for (const m of messages) {
     if (m.role === 'system') system.push(m.content);
-    else if (m.role === 'user') push('user', m.content.trim() ? [{ type: 'text', text: m.content }] : []);
+    else if (m.role === 'user') {
+      if (typeof m.content === 'string') push('user', m.content.trim() ? [{ type: 'text', text: m.content }] : []);
+      else
+        push(
+          'user',
+          m.content.flatMap((p): AnthropicBlock[] =>
+            p.type === 'text' ? (p.text.trim() ? [{ type: 'text', text: p.text }] : []) : [{ type: 'image', source: { type: 'base64', media_type: p.mime, data: p.data } }],
+          ),
+        );
+    }
     else if (m.role === 'tool') push('user', [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: m.content }]);
     else if (m.role === 'assistant') {
       const blocks: AnthropicBlock[] = m.content?.trim() ? [{ type: 'text', text: m.content }] : [];
@@ -315,7 +356,7 @@ export function createMockChatClient(): ChatClient {
         }
         return { content: results.join(' '), toolCalls: [], model: 'mock' };
       }
-      const text = last && last.role === 'user' ? last.content.toLowerCase() : '';
+      const text = last && last.role === 'user' ? messageText(last.content).toLowerCase() : '';
       const call = (name: string, args: Record<string, unknown>): ChatReply => ({
         content: '',
         toolCalls: [{ id: `mock_${++n}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }],

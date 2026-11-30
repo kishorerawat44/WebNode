@@ -1,6 +1,7 @@
 import { Shell } from './shell/Shell';
 import { SettingsDialog } from './shell/SettingsDialog';
 import { FileDialogs } from './shell/FileDialogs';
+import { BugReportDialog } from './diagnostics/BugReportDialog';
 import { useShortcuts } from './core/shortcuts/useShortcuts';
 import { useCloseGuard } from './core/files/useCloseGuard';
 import { useEffect } from 'react';
@@ -33,6 +34,7 @@ export function App() {
       <Shell />
       <SettingsDialog />
       <FileDialogs />
+      <BugReportDialog />
     </>
   );
 }

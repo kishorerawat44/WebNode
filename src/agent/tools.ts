@@ -13,19 +13,22 @@
  *    node types must already exist (new ids are generated here).
  *  - No tool executes code, reads files or makes network requests.
  */
-import type { BreakpointKey, ElementType, GeometryType, Interpolation, LightType, ProjectDocument, SceneObject, Vec3, WebElement } from '../core/document/types';
+import type { Asset, BreakpointKey, ElementType, GeometryType, Interpolation, LightType, Page, ProjectDocument, SceneObject, Vec3, WebElement } from '../core/document/types';
 import { INTERPOLATIONS } from '../core/document/types';
-import { ELEMENT_LABELS, createCamera, createGroup, createLight, createMesh, createText } from '../core/document/factory';
+import { ELEMENT_LABELS, createCamera, createGroup, createLight, createMesh, createModel, createPage, createText } from '../core/document/factory';
 import { findObject } from '../core/document/queries';
+import { assetUsages } from '../core/assets/usages';
 import { findReferenceIssues } from '../core/document/validate';
 import { validateDocument } from '../core/document/serialize';
 import { addObject, deleteObjects, reparent } from '../core/scene/sceneOps';
 import { addElement, addPage, findPage, isContainer, removeElements, setElementStyle } from '../website/elementOps';
 import { STYLE_KEYS } from '../website/styleKeys';
+import { MOTION_PRESETS, MOTION_TRIGGERS, isMotionPreset } from '../website/motion';
 import { setKeyframe } from '../core/animation/trackOps';
 import { NUMERIC_PROPERTIES } from '../runtime/properties';
 import { connectPorts, createGraphNode, nodePorts, removeGraphItems } from '../engine/graphOps';
 import { nodeRegistry } from '../engine/registry';
+import { TEMPLATES, insertTemplate } from '../engine/templates';
 import { resolveInputs, resolveOutputs, validateParams, type AnyNodeDefinition, type ParamValue } from '../engine/lab';
 import { ArgumentError, checkArgs, type JsonSchema } from './schema';
 
@@ -142,9 +145,13 @@ const PROP_FIELDS: Partial<Record<ElementType, Record<string, 'string' | 'number
   scene3d: { interactive: 'boolean' },
 };
 
+/** Motion fields every element type accepts (website/motion.ts). */
+const MOTION_FIELDS: Record<string, 'string' | 'number'> = { motion: 'string', motionTrigger: 'string', motionDelay: 'number', motionDuration: 'number' };
+const MOTION_HELP = `Any element: motion (${MOTION_PRESETS.join(', ')}; '' = none), motionTrigger (load|scroll — scroll plays when the element scrolls into view), motionDelay (ms), motionDuration (ms).`;
+
 const propsSchema: JsonSchema = {
   type: 'object',
-  description: 'Content fields. heading: text, level(1-6). text: text. button/link: text, href. image: assetId, alt. video: src, autoplay, loop, muted, controls. scene3d: interactive.',
+  description: `Content fields. heading: text, level(1-6). text: text. button/link: text, href. image: assetId, alt. video: src, autoplay, loop, muted, controls. scene3d: interactive. ${MOTION_HELP}`,
   properties: {
     text: { type: 'string', maxLength: 5000 },
     level: { type: 'integer', minimum: 1, maximum: 6 },
@@ -157,6 +164,10 @@ const propsSchema: JsonSchema = {
     muted: { type: 'boolean' },
     controls: { type: 'boolean' },
     interactive: { type: 'boolean' },
+    motion: { type: 'string', enum: ['', ...MOTION_PRESETS] },
+    motionTrigger: { type: 'string', enum: MOTION_TRIGGERS },
+    motionDelay: { type: 'integer', minimum: 0, maximum: 10000 },
+    motionDuration: { type: 'integer', minimum: 100, maximum: 20000 },
   },
   additionalProperties: false,
 };
@@ -170,9 +181,13 @@ const styleSchema: JsonSchema = {
 
 function applyProps(doc: ProjectDocument, el: WebElement, props: Record<string, unknown> | undefined): void {
   if (!props) return;
-  const fields = PROP_FIELDS[el.type] ?? {};
+  const fields = { ...MOTION_FIELDS, ...PROP_FIELDS[el.type] };
   for (const [key, value] of Object.entries(props)) {
-    if (!fields[key]) throw new ToolError(`A ${el.type} element has no “${key}” field. Allowed: ${Object.keys(fields).join(', ') || 'none'}.`);
+    if (!fields[key]) throw new ToolError(`A ${el.type} element has no “${key}” field. Allowed: ${Object.keys(fields).join(', ')}.`);
+    if (typeof value !== fields[key]) throw new ToolError(`${el.type}.${key} must be a ${fields[key]}.`);
+    if (key === 'motion' && value !== '' && !isMotionPreset(value)) throw new ToolError(`motion must be one of: ${MOTION_PRESETS.join(', ')} (or '' for none).`);
+    if (key === 'motionTrigger' && !(MOTION_TRIGGERS as readonly unknown[]).includes(value)) throw new ToolError('motionTrigger must be load or scroll.');
+    if ((key === 'motionDelay' || key === 'motionDuration') && (!Number.isFinite(value) || (value as number) < 0 || (value as number) > 20000)) throw new ToolError(`${key} must be 0–20000 ms.`);
     if (key === 'assetId' && value !== '') {
       const asset = doc.assets.find((a) => a.id === value);
       if (!asset || asset.kind !== 'image') throw new ToolError(`“${String(value)}” is not an image asset id. Images must be imported by the user first.`);
@@ -229,6 +244,333 @@ function checkNodeParams(doc: ProjectDocument, def: AnyNodeDefinition, params: R
 /* ------------------------------------------------------------------ */
 /* Tools                                                               */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Imported assets                                                     */
+/* ------------------------------------------------------------------ */
+
+function modelClip(asset: Asset | undefined, clip: unknown): string {
+  const clips = asset?.animations ?? [];
+  if (!clips.includes(String(clip))) throw new ToolError(clips.length ? `Unknown animation “${String(clip)}”. This model has: ${clips.join(', ')}.` : 'This model has no animations.');
+  return String(clip);
+}
+
+/** Scale a model so its largest side is `size` metres; optionally rest it on y=0 centred at its x/z position. */
+function fitModel(doc: ProjectDocument, obj: SceneObject, size: number | undefined, onGround: boolean): void {
+  const b = doc.assets.find((x) => x.id === obj.model?.assetId)?.bounds;
+  if (!b) {
+    if (size !== undefined) throw new ToolError('This model has no size information (re-import it), so fitSize cannot be used; set scale instead.');
+    return;
+  }
+  const dims = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+  const largest = Math.max(...dims);
+  if (size !== undefined && largest > 0) {
+    const s = size / largest;
+    obj.scale = { x: s, y: s, z: s };
+  }
+  if (onGround) {
+    const s = obj.scale.x;
+    obj.position.x -= ((b.min[0] + b.max[0]) / 2) * s;
+    obj.position.z -= ((b.min[2] + b.max[2]) / 2) * s;
+    obj.position.y -= b.min[1] * s;
+  }
+}
+
+export function describeAsset(doc: ProjectDocument, a: Asset) {
+  const size = a.bounds ? a.bounds.max.map((v, i) => round(v - a.bounds!.min[i], 3)) : undefined;
+  const usedBy = assetUsages(doc, a.id).map((u) => `${u.kind} on ${u.ownerName} (${u.ownerId})`);
+  return {
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    mime: a.mime,
+    sizeKB: Math.round(a.size / 1024),
+    ...(a.width && a.height ? { pixels: `${a.width}×${a.height}` } : {}),
+    ...(a.animations?.length ? { animations: a.animations } : {}),
+    ...(size ? { modelSizeMetres: { x: size[0], y: size[1], z: size[2] } } : {}),
+    usedBy,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Website builder (AI builds a whole site in a few calls)             */
+/* ------------------------------------------------------------------ */
+
+const MAX_PLAN_ELEMENTS = 800;
+const MAX_PLAN_DEPTH = 5;
+const THEME_FONT = /^[\w\s,'"-]{1,120}$/;
+
+const looseStyle: JsonSchema = {
+  type: 'object',
+  description: `CSS values as strings (camelCase keys). Allowed keys: ${STYLE_KEYS.join(', ')}. No url(), ; or braces. Theme colours: var(--nw-accent), var(--nw-text), var(--nw-bg).`,
+};
+const looseProps: JsonSchema = {
+  type: 'object',
+  description: `Content fields by type — heading: text, level(1-6); text: text; button/link: text, href (another page: "/" + its slug — the page name lower-cased with hyphens, e.g. "/about"; "/" = home; external: https://…); image: assetId (from import_image), alt; video: src; scene3d: interactive. ${MOTION_HELP}`,
+};
+
+function elementSpecSchema(depth: number): JsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      type: { type: 'string', enum: ELEMENT_TYPES },
+      name: { type: 'string', maxLength: 120 },
+      props: looseProps,
+      style: looseStyle,
+      tabletStyle: looseStyle,
+      mobileStyle: looseStyle,
+      ...(depth > 1 ? { children: { type: 'array', maxItems: 60, items: elementSpecSchema(depth - 1), description: 'Only for section, container, card, navigation' } } : {}),
+    },
+    required: ['type'],
+    additionalProperties: false,
+  };
+}
+
+const themeSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    fontFamily: { type: 'string', maxLength: 120, description: 'CSS font stack, e.g. "Inter, system-ui, sans-serif"' },
+    background: color('Page background'),
+    text: color('Body text colour'),
+    accent: color('Accent colour'),
+  },
+  additionalProperties: false,
+};
+
+function applyTheme(doc: ProjectDocument, t: Record<string, unknown> | undefined): void {
+  if (!t) return;
+  const theme = doc.website.theme;
+  if (t.fontFamily !== undefined) {
+    const f = String(t.fontFamily).trim();
+    if (!THEME_FONT.test(f)) throw new ToolError('fontFamily may contain only letters, digits, spaces, commas, quotes and hyphens.');
+    theme.fontFamily = f;
+  }
+  if (t.background !== undefined) theme.background = hex(t.background, 'background');
+  if (t.text !== undefined) theme.text = hex(t.text, 'text');
+  if (t.accent !== undefined) theme.accent = hex(t.accent, 'accent');
+}
+
+interface ElementSpec {
+  type: ElementType;
+  name?: string;
+  props?: Record<string, unknown>;
+  style?: Record<string, unknown>;
+  tabletStyle?: Record<string, unknown>;
+  mobileStyle?: Record<string, unknown>;
+  children?: ElementSpec[];
+}
+
+interface BuildStats {
+  count: number;
+  scenes: string[];
+  imagesWithoutAsset: { id: string; name: string }[];
+}
+
+function buildElements(doc: ProjectDocument, page: Page, specs: readonly ElementSpec[], parentId: string | null, path: string, stats: BuildStats): void {
+  specs.forEach((spec, i) => {
+    const where = `${path}[${i}]`;
+    if (++stats.count > MAX_PLAN_ELEMENTS) throw new ToolError(`The plan has more than ${MAX_PLAN_ELEMENTS} elements; split it into several calls.`);
+    const el = addElement(page, spec.type, parentId);
+    if (spec.name) el.name = spec.name;
+    try {
+      applyProps(doc, el, spec.props);
+      applyStyle(el, spec.style, 'desktop');
+      applyStyle(el, spec.tabletStyle, 'tablet');
+      applyStyle(el, spec.mobileStyle, 'mobile');
+    } catch (error) {
+      throw new ToolError(`${where} (${spec.type}): ${(error as Error).message}`);
+    }
+    if (spec.type === 'scene3d') stats.scenes.push(el.id);
+    if (spec.type === 'image' && !el.props.assetId) stats.imagesWithoutAsset.push({ id: el.id, name: el.name });
+    if (spec.children?.length) {
+      if (!isContainer(el)) throw new ToolError(`${where}: a ${spec.type} cannot have children (only section, container, card, navigation).`);
+      buildElements(doc, page, spec.children, el.id, `${where}.children`, stats);
+    }
+  });
+}
+
+type MotionKind = 'spin' | 'float' | 'pulse' | 'sway' | 'pop-in' | 'rise-in';
+const OBJECT_MOTIONS: MotionKind[] = ['spin', 'float', 'pulse', 'sway', 'pop-in', 'rise-in'];
+
+const SITE_TOOLS: AgentTool[] = [
+  {
+    name: 'set_theme',
+    title: 'Website theme',
+    description: 'Set the website theme: font stack, page background, text and accent colours.',
+    inputSchema: themeSchema,
+    readOnly: false,
+    run: (doc, a) => {
+      applyTheme(doc, a);
+      return { message: 'Theme updated.', theme: doc.website.theme };
+    },
+  },
+  {
+    name: 'build_website',
+    title: 'Build website from a plan',
+    description:
+      'Create a complete website in ONE call from a structured plan: theme, site title/description and pages, each with a nested element tree (section → container/card → heading/text/button/image/scene3d …) including styles, responsive tablet/mobile styles and motion. ' +
+      'replaceExisting:true replaces ALL current pages (the first planned page becomes the home page). Import images first (import_image) and pass their assetId; image elements without an asset are listed in the result so you can fill them later. ' +
+      'Put a scene3d element where the 3D scene should appear. Returns page ids and element ids.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        replaceExisting: { type: 'boolean', description: 'Replace all existing pages (default false = add pages)' },
+        siteTitle: { type: 'string', maxLength: 120 },
+        description: { type: 'string', maxLength: 300, description: 'Meta description' },
+        theme: themeSchema,
+        pages: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', maxLength: 80 },
+              title: { type: 'string', maxLength: 120, description: 'Browser tab title' },
+              elements: { type: 'array', maxItems: 80, items: elementSpecSchema(MAX_PLAN_DEPTH), description: 'Top-level elements (normally sections)' },
+            },
+            required: ['name', 'elements'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['pages'],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    destructive: true,
+    run: (doc, a) => {
+      applyTheme(doc, a.theme as Record<string, unknown> | undefined);
+      if (typeof a.siteTitle === 'string') doc.exportSettings.siteTitle = a.siteTitle.trim();
+      if (typeof a.description === 'string') doc.exportSettings.description = a.description.trim();
+      const plans = a.pages as { name: string; title?: string; elements: ElementSpec[] }[];
+      const replace = a.replaceExisting === true;
+      if (replace) doc.website.pages = [];
+      const stats: BuildStats = { count: 0, scenes: [], imagesWithoutAsset: [] };
+      const pages = plans.map((plan, i) => {
+        let page: Page;
+        if (replace && i === 0) {
+          page = createPage(plan.name.trim() || 'Home', '');
+          doc.website.pages.push(page);
+        } else {
+          page = addPage(doc, plan.name);
+        }
+        if (plan.title) page.title = plan.title.trim();
+        const before = stats.count;
+        buildElements(doc, page, plan.elements, null, `pages[${i}].elements`, stats);
+        return { id: page.id, name: page.name, slug: page.slug || '(home)', file: page.slug ? `${page.slug}.html` : 'index.html', elements: stats.count - before };
+      });
+      return {
+        message: `Built ${pages.length} page(s) with ${stats.count} elements${replace ? ' (replaced the old pages)' : ''}.`,
+        pages,
+        scene3dElementIds: stats.scenes,
+        imageElementsWithoutAsset: stats.imagesWithoutAsset,
+        next: stats.scenes.length
+          ? 'Add 3D objects (add_scene_object), a camera and lights, then animate them (animate_object, add_interaction).'
+          : 'No scene3d element: the 3D scene will not appear on any page.',
+      };
+    },
+  },
+  {
+    name: 'animate_object',
+    title: 'Animate 3D object',
+    description:
+      'Give a 3D object a ready-made timeline animation: spin (turns around an axis), float (bob up/down), pulse (scale), sway (rock), pop-in (scale from 0), rise-in (move up into place). ' +
+      'Loops (spin/float/pulse/sway) should use the timeline duration so they repeat seamlessly; this sets the timeline to loop and autoplay.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        objectId: id('Scene object id'),
+        motion: { type: 'string', enum: OBJECT_MOTIONS },
+        duration: { type: 'number', minimum: 0.2, maximum: 120, description: 'Seconds (default: timeline duration, or 1.2 s for pop-in/rise-in)' },
+        start: { type: 'number', minimum: 0, maximum: 3600, description: 'Start time in seconds (default 0)' },
+        axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'spin/sway axis (default y for spin, z for sway)' },
+        amount: { type: 'number', minimum: -100, maximum: 100, description: 'spin: turns (default 1); float/rise-in: metres (default 0.3 / 1); pulse: scale change (default 0.15); sway: degrees (default 10)' },
+      },
+      required: ['objectId', 'motion'],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    run: (doc, a) => {
+      const obj = object(doc, a.objectId);
+      const motion = a.motion as MotionKind;
+      const entrance = motion === 'pop-in' || motion === 'rise-in';
+      const start = (a.start as number | undefined) ?? 0;
+      const duration = (a.duration as number | undefined) ?? (entrance ? 1.2 : Math.max(1, doc.animations.duration));
+      const end = start + duration;
+      const mid = start + duration / 2;
+      const amount = a.amount as number | undefined;
+      const keys: [string, number, number, Interpolation][] = [];
+      switch (motion) {
+        case 'spin': {
+          const axis = (a.axis as string) ?? 'y';
+          const p = `rotation.${axis}`;
+          const base = obj.rotation[axis as 'x' | 'y' | 'z'];
+          keys.push([p, start, base, 'linear'], [p, end, base + (amount ?? 1) * 2 * Math.PI, 'linear']);
+          break;
+        }
+        case 'float': {
+          const base = obj.position.y;
+          keys.push(['position.y', start, base, 'ease-in-out'], ['position.y', mid, base + (amount ?? 0.3), 'ease-in-out'], ['position.y', end, base, 'ease-in-out']);
+          break;
+        }
+        case 'pulse': {
+          const base = obj.scale.x;
+          keys.push(['scale.uniform', start, base, 'ease-in-out'], ['scale.uniform', mid, base * (1 + (amount ?? 0.15)), 'ease-in-out'], ['scale.uniform', end, base, 'ease-in-out']);
+          break;
+        }
+        case 'sway': {
+          const axis = (a.axis as string) ?? 'z';
+          const p = `rotation.${axis}`;
+          const base = obj.rotation[axis as 'x' | 'y' | 'z'];
+          const d = (amount ?? 10) * DEG;
+          keys.push([p, start, base, 'ease-in-out'], [p, start + duration / 4, base + d, 'ease-in-out'], [p, start + (3 * duration) / 4, base - d, 'ease-in-out'], [p, end, base, 'ease-in-out']);
+          break;
+        }
+        case 'pop-in': {
+          const base = obj.scale.x;
+          keys.push(['scale.uniform', start, 0.001, 'ease-out'], ['scale.uniform', end, base, 'ease-out']);
+          break;
+        }
+        case 'rise-in': {
+          const base = obj.position.y;
+          keys.push(['position.y', start, base - (amount ?? 1), 'ease-out'], ['position.y', end, base, 'ease-out']);
+          break;
+        }
+      }
+      for (const [prop, time, value, easing] of keys) {
+        if (!setKeyframe(doc, obj.id, prop, time, value, easing)) throw new ToolError(`Cannot animate ${prop} on “${obj.name}” (wrong property for this object, or the track is locked).`);
+      }
+      if (end > doc.animations.duration) doc.animations.duration = Math.ceil(end * 100) / 100;
+      if (!entrance) doc.animations.loop = true;
+      doc.animations.autoplay = true;
+      return { message: `“${obj.name}” ${motion} ${start}s–${round(end, 2)}s.`, keyframes: keys.length, timeline: { duration: doc.animations.duration, loop: doc.animations.loop, autoplay: true } };
+    },
+  },
+  {
+    name: 'add_interaction',
+    title: 'Add interaction',
+    description: `Insert a ready-made, editable interaction node graph for a 3D object: ${TEMPLATES.map((t) => `${t.id} (${t.label}; target: ${t.target})`).join('; ')}.`,
+    inputSchema: {
+      type: 'object',
+      properties: { template: { type: 'string', enum: TEMPLATES.map((t) => t.id) }, targetId: id('Scene object id (a camera for scroll-camera)') },
+      required: ['template', 'targetId'],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    run: (doc, a) => {
+      const target = object(doc, a.targetId);
+      const y = doc.nodeGraph.nodes.length ? Math.max(...doc.nodeGraph.nodes.map((n) => n.position.y)) + 320 : 0;
+      let ids: string[];
+      try {
+        ids = insertTemplate(doc, String(a.template), target.id, { x: 0, y });
+      } catch (error) {
+        throw new ToolError((error as Error).message);
+      }
+      return { message: `Added “${String(a.template)}” interaction for “${target.name}”.`, nodeIds: ids };
+    },
+  },
+];
 
 export const AGENT_TOOLS: readonly AgentTool[] = [
   {
@@ -309,15 +651,32 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     },
   },
 
+  {
+    name: 'list_assets',
+    title: 'List assets',
+    description: 'The project asset library: images (pixel size) and 3D models (size in metres, animation clips), with where each is used. Use image ids for image elements or textures and model ids for add_scene_object kind "model".',
+    inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['image', 'model'], description: 'Optional filter' } }, additionalProperties: false },
+    readOnly: true,
+    run: (doc, a) => {
+      const assets = doc.assets.filter((x) => !a.kind || x.kind === a.kind);
+      return { message: `${assets.length} asset(s).`, assets: assets.map((x) => describeAsset(doc, x)) };
+    },
+  },
+
   /* ---------------- scene ---------------- */
   {
     name: 'add_scene_object',
     title: 'Add 3D object',
-    description: 'Add a 3D object: a primitive mesh, light, camera, group or 3D text. Returns the new id.',
+    description:
+      'Add a 3D object: a primitive mesh, light, camera, group, 3D text, or an imported 3D model (kind "model" + assetId from list_assets). For models, fitSize scales the model so its largest side is that many metres and onGround places it on y=0; animation plays one of its built-in clips.',
     inputSchema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['mesh', 'light', 'camera', 'group', 'text'] },
+        kind: { type: 'string', enum: ['mesh', 'light', 'camera', 'group', 'text', 'model'] },
+        assetId: id('For kind=model: a model asset id (list_assets)'),
+        fitSize: { type: 'number', minimum: 0.01, maximum: 1000, description: 'For kind=model: largest dimension in metres after scaling' },
+        onGround: { type: 'boolean', description: 'For kind=model: rest the model on the ground (y=0) and centre it on x/z at position (default true)' },
+        animation: { type: 'string', maxLength: 200, description: 'For kind=model: name of a built-in animation clip to play' },
         geometry: { type: 'string', enum: GEOMETRIES, description: 'For kind=mesh (default box)' },
         lightType: { type: 'string', enum: LIGHTS, description: 'For kind=light (default point)' },
         text: { type: 'string', maxLength: 200, description: 'For kind=text' },
@@ -348,6 +707,13 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         case 'group':
           obj = createGroup();
           break;
+        case 'model': {
+          const asset = doc.assets.find((x) => x.id === a.assetId);
+          if (!asset || asset.kind !== 'model') throw new ToolError(`“${String(a.assetId ?? '')}” is not a 3D model asset id. Call list_assets.`);
+          obj = createModel(asset.id, asset.name.replace(/\.(glb|gltf)$/i, ''));
+          if (a.animation !== undefined) obj.model!.animation = modelClip(asset, a.animation);
+          break;
+        }
         default:
           obj = createText(typeof a.text === 'string' && a.text ? a.text : 'Hello');
           obj.position.y = 1;
@@ -357,6 +723,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       if (a.position) mergeVec(obj.position, a.position);
       if (a.rotationDegrees) mergeVec(obj.rotation, a.rotationDegrees, DEG);
       if (a.scale) mergeVec(obj.scale, a.scale);
+      if (obj.kind === 'model') fitModel(doc, obj, a.fitSize as number | undefined, a.onGround !== false);
+      else if (a.fitSize !== undefined || a.assetId !== undefined || a.animation !== undefined) throw new ToolError('assetId, fitSize and animation are only for kind "model".');
       if (a.color !== undefined) {
         const c = hex(a.color, 'color');
         if (obj.material) obj.material.color = c;
@@ -393,9 +761,12 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
             emissive: color('Glow colour'),
             emissiveIntensity: { type: 'number', minimum: 0, maximum: 20 },
             wireframe: { type: 'boolean' },
+            textureAssetId: id('Image asset id to use as colour texture ("" removes it)'),
           },
           additionalProperties: false,
         },
+        modelAnimation: { type: 'string', maxLength: 200, description: 'Model only: built-in clip to play ("" stops)' },
+        fitSize: { type: 'number', minimum: 0.01, maximum: 1000, description: 'Model only: rescale so the largest side is this many metres' },
         light: { type: 'object', properties: { color: color('Light colour'), intensity: { type: 'number', minimum: 0, maximum: 1000 } }, additionalProperties: false },
         camera: { type: 'object', properties: { fov: { type: 'number', minimum: 1, maximum: 179 }, near: { type: 'number', minimum: 0.001 }, far: { type: 'number', minimum: 0.01 } }, additionalProperties: false },
         text: { type: 'object', properties: { content: { type: 'string', maxLength: 200 }, size: { type: 'number', minimum: 0.01, maximum: 100 } }, additionalProperties: false },
@@ -427,6 +798,20 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           obj.material.transparent = m.opacity < 1;
         }
         if (typeof m.wireframe === 'boolean') obj.material.wireframe = m.wireframe;
+        if (m.textureAssetId !== undefined) {
+          if (m.textureAssetId === '') obj.material.map = null;
+          else {
+            const img = doc.assets.find((x) => x.id === m.textureAssetId);
+            if (!img || img.kind !== 'image') throw new ToolError(`“${String(m.textureAssetId)}” is not an image asset id. Call list_assets.`);
+            obj.material.map = img.id;
+          }
+        }
+      }
+      if (a.modelAnimation !== undefined || a.fitSize !== undefined) {
+        if (obj.kind !== 'model' || !obj.model) throw new ToolError(`“${obj.name}” is not an imported 3D model.`);
+        const asset = doc.assets.find((x) => x.id === obj.model!.assetId);
+        if (a.modelAnimation !== undefined) obj.model.animation = a.modelAnimation === '' ? null : modelClip(asset, a.modelAnimation);
+        if (a.fitSize !== undefined) fitModel(doc, obj, a.fitSize as number, false);
       }
       const l = a.light as Record<string, unknown> | undefined;
       if (l) {
@@ -692,6 +1077,9 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       return { message: `Deleted ${ids.size} graph item(s).` };
     },
   },
+
+  /* ---------------- website builder ---------------- */
+  ...SITE_TOOLS,
 ];
 
 const BY_NAME = new Map(AGENT_TOOLS.map((t) => [t.name, t]));

@@ -6,6 +6,7 @@
  * (models). The file extension must agree with the content signature.
  */
 import type { AssetKind } from '../document/types';
+import { gltfBounds, type GltfBoundsJson, type ModelBounds } from './modelBounds';
 
 export type AssetFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'glb' | 'gltf';
 
@@ -122,6 +123,7 @@ export function svgSize(text: string): ImageMeta {
 export interface ModelMeta {
   animations: string[];
   nodeCount: number;
+  bounds?: ModelBounds;
 }
 
 interface GltfJson {
@@ -137,9 +139,16 @@ function modelMeta(json: GltfJson): ModelMeta {
   if (json.asset.version && !String(json.asset.version).startsWith('2')) {
     throw new AssetFormatError(`glTF ${json.asset.version} is not supported (glTF 2.0 only).`);
   }
+  let bounds: ModelBounds | null;
+  try {
+    bounds = gltfBounds(json as GltfBoundsJson);
+  } catch {
+    bounds = null; // bounds are a convenience; never block an import
+  }
   return {
     animations: (json.animations ?? []).map((a, i) => a?.name || `Animation ${i + 1}`),
     nodeCount: Array.isArray(json.nodes) ? json.nodes.length : 0,
+    ...(bounds ? { bounds } : {}),
   };
 }
 
@@ -186,6 +195,7 @@ export interface InspectedAsset {
   height?: number;
   animations?: string[];
   nodeCount?: number;
+  bounds?: ModelBounds;
 }
 
 /** Validate a file (name + bytes) and extract metadata. Throws AssetFormatError with a readable reason. */

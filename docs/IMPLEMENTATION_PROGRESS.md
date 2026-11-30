@@ -1,6 +1,6 @@
 # Implementation Progress — NODEWEB full application mission
 
-Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`. Updated 2026-11-30.
+Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `arena/12fa016b-webnode` (PR #10) and `arena/8664ed6a-webnode` (bug reports and the AI website builder). Updated 2026-11-30.
 
 **Status meanings:**
 - **TESTED:** implemented, and automated tests exercise it.
@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 384/384 tests in 38 files pass.
+- `vitest run`: 418/418 tests in 42 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -85,7 +85,8 @@ Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`
 |---|---|---|---|---|
 | Pages, sections, containers, text, headings, images, buttons, links, nav, cards, 3D sections, video, spacers | TESTED | `src/website/*`, `src/workspaces/canvas/*` | `website.test.tsx` (9) | Video by URL only |
 | Flex/grid, spacing, typography, desktop/tablet/mobile overrides | TESTED | `styleKeys.ts`, `ElementProperties.tsx` | `website.test.tsx` | — |
-| Site theme | TESTED | `SiteThemeSection.tsx` | `website.test.tsx` | `accent` is unused |
+| Site theme | TESTED | `SiteThemeSection.tsx`, `themeVars.ts` | `website.test.tsx`, `motion.test.ts` | Theme colours are CSS variables (`var(--nw-accent)`, `--nw-text`, `--nw-bg`) usable in element styles |
+| Element motion: entrance (fade/slide/zoom/blur), loop (float/pulse/sway), on load or on scroll, delay/duration, reduced-motion aware | TESTED | `src/website/motion.ts`, `MotionSection.tsx`, `siteHtml.ts` | `motion.test.ts` (6), `website.test.tsx` | Pure CSS. Scroll trigger needs `animation-timeline` support (Chromium/WebView2, Safari 26+); otherwise it plays on load. Not shown on the editing canvas |
 | Drag-and-drop reordering on canvas/outline | NOT STARTED | — | — | Reorder with buttons or Alt+↑/↓ |
 
 ## Phase H — Preview
@@ -109,15 +110,18 @@ Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`
 |---|---|---|---|---|
 | Assistant panel, full pipeline from intent to apply | TESTED | `src/ai/assistant.ts`, `src/workspaces/assistant/AssistantPanel.tsx` | `assistant.test.ts` (7), `AssistantPanel.test.tsx` (4) | Add/replace only, no in-place edits |
 | AI services: catalog of 27 (6 local, 19 cloud incl. OpenAI, Anthropic native, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Azure; custom; mock), per-service keys, model list, connection and tool-calling tests | TESTED (mocked HTTP) | `src/ai/providers.ts`, `src/ai/aiSettings.ts`, `src/agent/chatClient.ts`, `src/workspaces/assistant/AISettingsSection.tsx`, `ai-lab/src/providers/*` | `providers.test.ts` (10), `assistant.test.ts`, `chat.test.ts`, `ChatPanel.test.tsx`, `ai-lab/tests/providers.test.ts` | No real service was called from the sandbox. Desktop: CORS of each cloud service unverified; a native HTTP path (tauri-plugin-http) is not built |
-| Agent tools (20 validated read/write tools over the document) | TESTED | `src/agent/tools.ts`, `src/agent/schema.ts` | `tools.test.ts` (11) | No asset import, effects, colour keyframes or element reordering |
-| Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection, top-bar AI Chat button, MCP config panel) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src/workspaces/chat/McpConnectInfo.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (7) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
+| Agent tools (25 validated read/write tools over the document, incl. `set_theme`, `build_website`, `animate_object`, `add_interaction`, `list_assets`, imported models with `fitSize`/clips, textures) | TESTED | `src/agent/tools.ts`, `src/agent/schema.ts` | `tools.test.ts` (11), `siteTools.test.ts` (9), `assetTools.test.ts` (4) | No asset import (shared/MCP), effects, colour keyframes or element reordering. `onGround` ignores rotation |
+| Chat attachments and vision (📎/drop/library picker; images and GLB/glTF into the Assets library; images sent to vision models ≤1024 px; .txt/.md/.csv/.json/.html/.docx/.pdf → text; retry without images for text-only models; model bounds at import) | TESTED (jsdom, mocked HTTP, real mammoth/pdf.js on fixtures) | `src/workspaces/chat/attachments.ts`, `src/agent/documentText.ts`, `src/agent/chatClient.ts`, `src/agent/chat.ts`, `src/core/assets/modelBounds.ts`, `src-tauri/tauri.conf.json` (`dragDropEnabled: false`) | `ChatAttachments.test.tsx` (3), `chatVision.test.ts` (8), `documentText.test.ts` (6), `modelBounds.test.ts` (5) | Not run with a real vision model. Canvas downscaling and the pdf.js worker are untested in a real browser/webview. Drop in the Tauri window on Windows unverified. .docx/.pdf give text only (no embedded pictures); scanned PDFs are refused |
+| AI website builder in Chat (prompt or pasted content → pages, responsive layout, motion, 3D hero, animations, interactions, images) and Chat-only web tools (`search_images` via Openverse + Wikimedia Commons, `import_image`, `search_wikipedia`) | TESTED (scripted model, mocked HTTP) | `src/agent/chat.ts`, `src/agent/webTools.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src-tauri/tauri.conf.json` | `webTools.test.ts` (10), `ChatPanel.test.tsx` (8) | Live Openverse/Wikimedia/Wikipedia calls and their CORS in the webview were not verified (unreachable from the sandbox). No 3D model download; 3D comes from primitives. Build quality depends on the model |
+| Bug reports (error log, global capture, error boundaries, redacted report: copy, .md, .json) | TESTED | `src/diagnostics/*`, `TopBar.tsx`, `Shell.tsx`, `main.tsx` | `diagnostics.test.tsx` (7), `ChatPanel.test.tsx` | Session-only log, nothing is sent automatically. See `docs/BUG_REPORTS.md` |
+| Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection, top-bar AI Chat button, MCP config panel) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src/workspaces/chat/McpConnectInfo.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (8) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
 | MCP server (stdio and Streamable HTTP, protocol 2024-11-05 … 2025-11-25) | TESTED | `src/agent/mcp/*`, `vite.mcp.config.ts` | `mcp/server.test.ts` (8) | Tools only (no resources/prompts). Edits the project file; the open editor does not live-reload. Real MCP clients not exercised |
 
 ## Phase K — QA
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 384 tests |
+| Unit, component and integration suites | TESTED | 418 tests |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |

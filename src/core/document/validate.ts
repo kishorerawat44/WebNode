@@ -390,6 +390,11 @@ export function assertValidStructure(doc: unknown): ProjectDocument {
     c.number(a, 'size', p);
     c.string(a, 'hash', p, true);
     c.number(a, 'createdAt', p);
+    if (a.bounds !== undefined) {
+      const b = a.bounds as Rec;
+      const tuple = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isFiniteNumber);
+      if (!isRecord(b) || !tuple(b.min) || !tuple(b.max)) c.fail(`${p}.bounds`, '{ min: [x, y, z], max: [x, y, z] } with finite numbers');
+    }
   });
 
   // animations
