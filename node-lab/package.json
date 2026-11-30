@@ -1,0 +1,35 @@
+{
+  "name": "nodeweb-node-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Isolated NODEWEB Node Lab: node definitions, evaluator and tests. Not part of the NODEWEB application.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json && node tools/smoke-build.ts",
+    "nodes:list": "node tools/list-nodes.ts",
+    "readmes": "node tools/generate-readmes.ts",
+    "readmes:check": "node tools/generate-readmes.ts --check",
+    "manifest": "vitest run --reporter=json --outputFile=.test-results.json && node tools/export-manifest.ts .test-results.json && node tools/generate-inventory.ts",
+    "manifest:validate": "node tools/validate-manifest.ts",
+    "inventory:check": "node tools/generate-inventory.ts --check",
+    "compat": "node integration/compatibility-check.ts",
+    "check": "node tools/check.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.10.1",
+    "eslint": "9.39.5",
+    "globals": "17.14.0",
+    "jsdom": "29.0.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
