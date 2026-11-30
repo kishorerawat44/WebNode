@@ -50,13 +50,14 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   output: 'Output',
 };
 
+/** Category colours — the design tokens of docs/UI_UX_DESIGN.md §3.1. */
 export const CATEGORY_COLORS: Readonly<Record<string, string>> = {
-  input: '#3fb6a8',
-  d3: '#6c8cff',
-  animation: '#e0a43b',
-  effects: '#c86bd8',
-  logic: '#8a93a6',
-  output: '#e2604f',
+  input: 'var(--color-cat-input)',
+  d3: 'var(--color-cat-d3)',
+  animation: 'var(--color-cat-animation)',
+  effects: 'var(--color-cat-effects)',
+  logic: 'var(--color-cat-logic)',
+  output: 'var(--color-cat-output)',
 };
 
 export const PORT_COLORS: Readonly<Record<string, string>> = {

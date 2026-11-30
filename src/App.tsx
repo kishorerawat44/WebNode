@@ -5,6 +5,7 @@ import { useShortcuts } from './core/shortcuts/useShortcuts';
 import { useCloseGuard } from './core/files/useCloseGuard';
 import { useEffect } from 'react';
 import { installStoreSync } from './core/store/sync';
+import { installEditorRuntime } from './runtime/editorRuntime';
 
 /**
  * NODEWEB application root. Wires global keyboard shortcuts and the
@@ -15,6 +16,7 @@ export function App() {
   useShortcuts();
   useCloseGuard();
   useEffect(() => installStoreSync(), []);
+  useEffect(() => installEditorRuntime(), []);
 
   return (
     <>

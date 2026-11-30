@@ -1,0 +1,32 @@
+/* React Flow themed with the NODEWEB tokens (docs/UI_UX_DESIGN.md §3). */
+.nodeweb-flow {
+  --xy-background-color: var(--color-canvas);
+  --xy-edge-stroke: var(--color-text-muted);
+  --xy-edge-stroke-selected: var(--color-accent);
+  --xy-connectionline-stroke: var(--color-accent);
+  --xy-connectionline-stroke-width: 2;
+  --xy-minimap-background-color: var(--color-panel);
+  --xy-minimap-node-background-color: var(--color-active);
+  --xy-minimap-mask-background-color: rgba(13, 14, 18, 0.7);
+  --xy-controls-button-background-color: var(--color-elevated);
+  --xy-controls-button-background-color-hover: var(--color-hover);
+  --xy-controls-button-color: var(--color-text-secondary);
+  --xy-controls-button-color-hover: var(--color-text-primary);
+  --xy-controls-button-border-color: var(--color-border-base);
+  --xy-selection-background-color: var(--color-accent-soft);
+  --xy-selection-border: 1px dashed var(--color-accent);
+}
+.nodeweb-flow .react-flow__node-graph,
+.nodeweb-flow .react-flow__node-comment {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.nodeweb-flow .react-flow__handle.connectingto.valid,
+.nodeweb-flow .react-flow__handle.valid {
+  box-shadow: 0 0 0 3px var(--color-success);
+}
+.nodeweb-flow .react-flow__handle.connectingto:not(.valid) {
+  box-shadow: 0 0 0 3px var(--color-danger);
+}
