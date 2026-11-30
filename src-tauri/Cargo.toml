@@ -1,0 +1,29 @@
+[package]
+name = "nodeweb"
+version = "0.1.0"
+description = "NODEWEB — visual, node-based desktop software for creating interactive, cinematic, 3D websites without writing code."
+authors = ["NODEWEB"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "nodeweb_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-fs = "2.7.1"
+# Native file dialogs. rfd 0.18 pairs with Tauri 2.13's gtk-sys 0.19 stack
+# (the official dialog plugin 2.8.x still pins rfd 0.17 / gtk-sys 0.18 and
+# does not resolve against Tauri 2.13 — see PHASE3_MILESTONE_31_PLAN.md).
+rfd = "0.18.0"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

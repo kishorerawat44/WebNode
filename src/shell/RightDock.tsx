@@ -1,0 +1,34 @@
+import { useSessionStore } from '../core/store/sessionStore';
+import { Tabs } from '../ui/Tabs';
+import { PropertiesPanel } from '../workspaces/properties/PropertiesPanel';
+import { OutlinePanel } from '../workspaces/outline/OutlinePanel';
+import { AssetsDockPanel } from '../workspaces/assets/AssetsDockPanel';
+
+/**
+ * Right dock (§4.1) — Properties / Outline / Assets tabs. Properties is
+ * the context panel for the current selection; the dock is collapsible
+ * via the session store's tab state.
+ */
+export function RightDock() {
+  const tab = useSessionStore((s) => s.rightDockTab);
+  const setTab = useSessionStore((s) => s.setRightDockTab);
+
+  return (
+    <aside className="flex w-72 shrink-0 flex-col border-l border-border-base bg-panel">
+      <Tabs
+        items={[
+          { id: 'properties', label: 'Properties' },
+          { id: 'outline', label: 'Outline' },
+          { id: 'assets', label: 'Assets' },
+        ]}
+        active={tab}
+        onChange={(id) => setTab(id as 'properties' | 'outline' | 'assets')}
+      />
+      <div className="min-h-0 flex-1">
+        {tab === 'properties' && <PropertiesPanel />}
+        {tab === 'outline' && <OutlinePanel />}
+        {tab === 'assets' && <AssetsDockPanel />}
+      </div>
+    </aside>
+  );
+}
