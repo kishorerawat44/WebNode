@@ -1,22 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main NODEWEB window: filesystem access for project files (user-chosen via native dialogs). Native dialogs are app commands (rfd-based) and need no plugin permission.",
+  "description": "Minimal capability for the main NODEWEB window. Project file I/O goes through NODEWEB's own app commands (src-tauri/src/projects.rs), which only touch files the user picked in a native dialog — the webview has no filesystem permission (TD-018). core:window:allow-destroy lets the unsaved-changes guard close the window after the user confirms.",
   "windows": ["main"],
-  "permissions": [
-    "core:default",
-    "fs:default",
-    "fs:allow-exists",
-    "fs:allow-mkdir",
-    "fs:allow-read-text-file",
-    "fs:allow-write-text-file",
-    "fs:allow-remove",
-    "fs:allow-read-dir",
-    "fs:scope"
-  ],
-  "fs": {
-    "scope": {
-      "allow": ["all:**"]
-    }
-  }
+  "permissions": ["core:default", "core:window:allow-destroy"]
 }

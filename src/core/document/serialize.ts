@@ -5,6 +5,7 @@
  */
 import { DOCUMENT_SCHEMA_VERSION, type ProjectDocument } from './types';
 import { migrateDocument } from './migration';
+import { assertValidStructure } from './validate';
 
 /** Serialize a document to a pretty-printed JSON string. */
 export function serializeDocument(doc: ProjectDocument): string {
@@ -34,31 +35,15 @@ export function deserializeDocument(json: string): ProjectDocument {
 }
 
 /**
- * Minimal structural validation: the document must have the required
- * top-level sections and a known schema version. Deeper validation is
- * added per-feature as its owning phase implements it.
+ * Validate a (migrated) document: supported schema version plus full
+ * structural validation of every collection (see ./validate.ts). Throws
+ * with a precise, user-presentable message on the first problems found.
  */
 export function validateDocument(doc: ProjectDocument): ProjectDocument {
-  if (doc.meta.schemaVersion > DOCUMENT_SCHEMA_VERSION) {
+  if (typeof doc.meta?.schemaVersion === 'number' && doc.meta.schemaVersion > DOCUMENT_SCHEMA_VERSION) {
     throw new Error(
       `Project file schema version ${doc.meta.schemaVersion} is newer than this app supports (${DOCUMENT_SCHEMA_VERSION})`,
     );
   }
-  const required: (keyof ProjectDocument)[] = [
-    'meta',
-    'website',
-    'scene',
-    'animations',
-    'effects',
-    'nodeGraph',
-  ];
-  for (const key of required) {
-    if (doc[key] === undefined || doc[key] === null) {
-      throw new Error(`Project document is missing required section "${String(key)}"`);
-    }
-  }
-  if (typeof doc.meta.id !== 'string' || typeof doc.meta.name !== 'string') {
-    throw new Error('Project document meta is missing required fields');
-  }
-  return doc;
+  return assertValidStructure(doc);
 }

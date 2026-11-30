@@ -3,9 +3,11 @@ import { Button } from '../ui/Button';
 import { useSessionStore, type Density } from '../core/store/sessionStore';
 
 /**
- * Settings dialog (§9.2) — app preferences. Phase 3.1 implements the
- * density preference (comfortable / compact, §14 accessibility); the
- * shortcut configuration UI ships when shortcuts are user-configurable.
+ * Settings dialog (§9.2) — app preferences. Density (comfortable /
+ * compact, §14) is applied app-wide through `:root[data-density]`, which
+ * scales Tailwind's spacing unit (src/styles/index.css), and persisted as
+ * an app preference in localStorage. The shortcut configuration UI ships
+ * when shortcuts become user-configurable.
  */
 export function SettingsDialog() {
   const open = useSessionStore((s) => s.settingsOpen);
@@ -19,12 +21,12 @@ export function SettingsDialog() {
     {
       value: 'comfortable',
       label: 'Comfortable',
-      description: 'Default spacing for the viewport, graph and timeline.',
+      description: 'Default layout — 4 px spacing unit.',
     },
     {
       value: 'compact',
       label: 'Compact',
-      description: 'Denser layout for more content on screen.',
+      description: 'Tighter padding, gaps and panel sizes — 3.5 px spacing unit. Text size is unchanged.',
     },
   ];
 

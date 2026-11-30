@@ -61,4 +61,33 @@ describe('DocumentHistory', () => {
     history.reset(createEmptyProject('B'));
     expect(history.state()).toEqual({ canUndo: false, canRedo: false });
   });
+
+  it('rebase rewrites every snapshot without adding entries', () => {
+    const history = new DocumentHistory();
+    history.push(createEmptyProject('A'));
+    history.push(createEmptyProject('B'));
+    history.undo(createEmptyProject('C')); // past: [A], future: [C]
+    history.rebase((doc) => ({ ...doc, meta: { ...doc.meta, name: `${doc.meta.name}!` } }));
+    expect(history.state()).toEqual({ canUndo: true, canRedo: true });
+    const current = createEmptyProject('Now');
+    expect(history.undo(current)?.meta.name).toBe('A!');
+    expect(history.redo(current)?.meta.name).toBe('Now');
+    expect(history.redo(current)?.meta.name).toBe('C!');
+  });
+
+  it('compact drops steps equal to their neighbour', () => {
+    const history = new DocumentHistory();
+    const a = createEmptyProject('A');
+    const same = { ...a };
+    const b = createEmptyProject('B');
+    history.push(a);
+    history.push(b);
+    history.push(same); // equal to current below
+    const current = { ...a };
+    const key = (d: typeof a) => d.meta.name;
+    history.compact(key, current);
+    expect(history.undo(current)?.meta.name).toBe('B');
+    expect(history.undo(current)?.meta.name).toBe('A');
+    expect(history.undo(current)).toBeNull();
+  });
 });

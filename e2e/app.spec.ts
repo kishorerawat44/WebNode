@@ -8,18 +8,18 @@ test.describe('NODEWEB application foundation', () => {
   test('launches and shows the dashboard', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('NODEWEB', { exact: true })).toBeVisible();
-    await expect(page.getByText('Welcome to NODEWEB')).toBeVisible();
+    await expect(page.getByText('No projects yet — create your first project.')).toBeVisible();
   });
 
   test('creates a project, saves it, and reopens it', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('Welcome to NODEWEB')).toBeVisible();
+    await expect(page.getByText('No projects yet — create your first project.')).toBeVisible();
 
     // Create a project through the dialog.
     await page.getByRole('button', { name: /New Project/ }).click();
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await dialog.getByLabel(/Project name/).fill('E2E Project');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     // The new project opens on the website canvas (empty state).
     await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');

@@ -31,11 +31,28 @@ export interface Selection {
 
 export type Density = 'comfortable' | 'compact';
 
-const DENSITIES: Density[] = ['comfortable', 'compact'];
+/** App-level file dialogs (state, not a counter — opening is idempotent). */
+export type FileDialog = 'newProject' | 'saveAs';
+
+export const DENSITIES: Density[] = ['comfortable', 'compact'];
+
+/** localStorage key of the density app preference. */
+export const DENSITY_STORAGE_KEY = 'nodeweb.density';
+
+/**
+ * Apply a density to the document root. CSS (src/styles/index.css) scales
+ * Tailwind's spacing unit from `:root[data-density]`, so every padding,
+ * gap and control height in the app follows the preference.
+ */
+export function applyDensity(density: Density): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.density = density;
+  }
+}
 
 function loadDensity(): Density {
   try {
-    const stored = localStorage.getItem('nodeweb.density');
+    const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
     if (stored === 'compact' || stored === 'comfortable') return stored;
   } catch {
     // localStorage unavailable — fall through to default.
@@ -50,51 +67,54 @@ interface SessionStoreState {
   selection: Selection | null;
   /** Active tab of the right dock. */
   rightDockTab: 'properties' | 'outline' | 'assets';
-  /** Active tab of the bottom dock. */
-  bottomDockTab: 'timeline' | 'nodeEditor' | 'validation';
   /** Left rail collapsed to icon-only. */
   leftRailCollapsed: boolean;
   /** App density preference (persisted as an app preference). */
   density: Density;
   /** Settings dialog open state. */
   settingsOpen: boolean;
-  /** Monotonic counter: incrementing requests the Dashboard to open the New Project dialog. */
-  newProjectRequest: number;
+  /** App-level file dialog currently open (New Project / browser Save As). */
+  fileDialog: FileDialog | null;
 
   setWorkspace: (workspace: WorkspaceId) => void;
   select: (selection: Selection | null) => void;
   setRightDockTab: (tab: 'properties' | 'outline' | 'assets') => void;
-  setBottomDockTab: (tab: 'timeline' | 'nodeEditor' | 'validation') => void;
   toggleLeftRail: () => void;
   setDensity: (density: Density) => void;
   setSettingsOpen: (open: boolean) => void;
-  requestNewProject: () => void;
+  /** Open a file dialog. Ignored while another dialog is open (no stacking). */
+  openFileDialog: (dialog: FileDialog) => void;
+  closeFileDialog: () => void;
 }
 
 export const useSessionStore = create<SessionStoreState>((set, get) => ({
   workspace: 'dashboard',
   selection: null,
   rightDockTab: 'properties',
-  bottomDockTab: 'validation',
   leftRailCollapsed: false,
   density: loadDensity(),
   settingsOpen: false,
-  newProjectRequest: 0,
+  fileDialog: null,
 
   setWorkspace: (workspace) => set({ workspace }),
   select: (selection) => set({ selection }),
   setRightDockTab: (rightDockTab) => set({ rightDockTab }),
-  setBottomDockTab: (bottomDockTab) => set({ bottomDockTab }),
   toggleLeftRail: () => set({ leftRailCollapsed: !get().leftRailCollapsed }),
   setDensity: (density) => {
     if (!DENSITIES.includes(density)) return;
     try {
-      localStorage.setItem('nodeweb.density', density);
+      localStorage.setItem(DENSITY_STORAGE_KEY, density);
     } catch {
       // localStorage unavailable — keep the in-memory preference only.
     }
+    applyDensity(density);
     set({ density });
   },
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  requestNewProject: () => set({ newProjectRequest: get().newProjectRequest + 1 }),
+  openFileDialog: (fileDialog) => {
+    const state = get();
+    if (state.fileDialog || state.settingsOpen) return;
+    set({ fileDialog });
+  },
+  closeFileDialog: () => set({ fileDialog: null }),
 }));

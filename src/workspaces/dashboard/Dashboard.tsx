@@ -1,34 +1,36 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Sparkles } from 'lucide-react';
+import { FolderOpen, Plus, Search, Sparkles } from 'lucide-react';
 import { useDocumentStore } from '../../core/store/documentStore';
-import { useSessionStore } from '../../core/store/sessionStore';
 import { useToastStore } from '../../core/store/toastStore';
 import { getBackend } from '../../core/persistence/backend';
+import { toPersistenceError } from '../../core/persistence/errors';
 import type { ProjectSummary } from '../../core/persistence/types';
+import { openProjectFromFile, openStoredProject, requestNewProject } from '../../core/files/fileActions';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { ProjectCard } from './ProjectCard';
-import { NewProjectDialog } from './NewProjectDialog';
 
 /**
  * Project Dashboard (§5.1) — the app's welcome screen.
  *
- * Real functionality: lists stored projects from the active persistence
- * backend, opens them into the editor, creates new projects, and deletes
- * projects (with confirmation). Filtering is real search over the list.
+ * Lists stored projects (browser storage) or recent project files
+ * (desktop) from the active backend, opens them, creates new projects,
+ * opens project files ("Open…"), and removes entries with confirmation:
+ * browser storage deletes the project; on desktop the file stays on disk
+ * and only the recent-projects entry is removed. States per §11: loading
+ * skeleton, error with Retry, empty state, no search results.
  */
 export function Dashboard() {
+  const backend = getBackend();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<ProjectSummary | null>(null);
 
-  const createProject = useDocumentStore((s) => s.createProject);
-  const openProject = useDocumentStore((s) => s.openProject);
-  const setWorkspace = useSessionStore((s) => s.setWorkspace);
-  const newProjectRequest = useSessionStore((s) => s.newProjectRequest);
+  const openRef = useDocumentStore((s) => s.projectRef);
+  const busy = useDocumentStore((s) => s.busy !== null);
   const pushToast = useToastStore((s) => s.push);
 
   const refresh = useCallback(async () => {
@@ -37,7 +39,7 @@ export function Dashboard() {
     try {
       setProjects(await getBackend().listProjects());
     } catch (err) {
-      setError((err as Error).message);
+      setError(toPersistenceError(err).message);
     } finally {
       setLoading(false);
     }
@@ -47,98 +49,103 @@ export function Dashboard() {
     void refresh();
   }, [refresh]);
 
-  // Ctrl+N requests the New Project dialog from anywhere in the app.
-  useEffect(() => {
-    if (newProjectRequest > 0) {
-      setDialogOpen(true);
-    }
-  }, [newProjectRequest]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return projects;
     return projects.filter((project) => project.name.toLowerCase().includes(q));
   }, [projects, query]);
 
-  async function handleCreate(name: string): Promise<boolean> {
-    const ok = await createProject(name);
-    if (ok) {
-      pushToast('success', `Project “${name}” created`);
-      // A new project opens ready to build: go to the website canvas.
-      setWorkspace('canvas');
-    }
-    return ok;
+  async function handleOpenFile() {
+    const result = await openProjectFromFile();
+    if (result === 'failed') await refresh();
   }
 
-  async function handleOpen(project: ProjectSummary) {
-    const ok = await openProject({ id: project.id, name: project.name, path: project.path });
-    if (ok) {
-      pushToast('success', `Opened “${project.name}”`);
-      setWorkspace('canvas');
-    } else {
-      pushToast('error', `Could not open “${project.name}”`);
-    }
-  }
-
-  async function handleDelete(project: ProjectSummary) {
+  async function handleRemove(project: ProjectSummary) {
+    const ref = { id: project.id, name: project.name, path: project.path };
+    setRemoveTarget(null);
     try {
-      await getBackend().deleteProject({ id: project.id, name: project.name, path: project.path });
-      pushToast('success', `Deleted “${project.name}”`);
-      setDeleteTarget(null);
-      await refresh();
+      await backend.removeProject(ref);
+      pushToast(
+        'success',
+        backend.removal === 'delete' ? `Deleted “${project.name}”` : `Removed “${project.name}” from recent projects`,
+      );
     } catch (err) {
-      pushToast('error', `Could not delete “${project.name}”: ${(err as Error).message}`);
-      setDeleteTarget(null);
+      pushToast('error', `Could not remove “${project.name}”: ${toPersistenceError(err).message}`);
     }
+    await refresh();
   }
+
+  const isForget = backend.removal === 'forget';
+  const storageNotice = backend.storageNotice?.() ?? null;
 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 border-b border-border-base px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-base px-6 py-4">
         <div>
           <h1 className="text-base font-semibold text-text-primary">Projects</h1>
-          <p className="text-xs text-text-muted">Create, open, and manage NODEWEB projects</p>
+          <p className="text-xs text-text-muted">
+            {isForget ? 'Recent project files on this computer' : 'Projects stored in this browser'}
+          </p>
+          {storageNotice && (
+            <p role="status" data-testid="storage-notice" className="mt-1 max-w-xl text-xs text-warning">
+              {storageNotice}
+            </p>
+          )}
         </div>
-        <Button variant="primary" onClick={() => setDialogOpen(true)}>
-          <Plus size={16} />
-          New Project
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => void handleOpenFile()} disabled={busy}>
+            <FolderOpen size={16} />
+            Open…
+          </Button>
+          <Button variant="primary" onClick={() => void requestNewProject()} disabled={busy}>
+            <Plus size={16} />
+            New Project
+          </Button>
+        </div>
       </div>
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-6">
         {loading ? (
-          <div className="flex h-full items-center justify-center text-sm text-text-muted">
-            Loading projects…
+          <div aria-busy="true" aria-live="polite" data-testid="dashboard-loading">
+            <span className="sr-only">Loading projects…</span>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-hidden="true">
+              {[0, 1, 2].map((key) => (
+                <div key={key} className="h-44 animate-pulse rounded-panel border border-border-base bg-panel" />
+              ))}
+            </div>
           </div>
         ) : error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-            <p className="text-sm text-danger" role="alert">
-              {error}
+            <p className="max-w-md text-sm text-danger" role="alert">
+              Could not load projects: {error}
             </p>
             <Button onClick={() => void refresh()}>Retry</Button>
           </div>
         ) : projects.length === 0 ? (
           <EmptyState
             icon={<Sparkles size={48} strokeWidth={1.5} />}
-            title="Welcome to NODEWEB"
-            description="Create your first project to start building an interactive, cinematic 3D website — visually, with nodes, and without writing code."
+            title="No projects yet — create your first project."
+            description="Build an interactive, cinematic 3D website visually, with nodes, and without writing code. You can also open an existing NODEWEB project file."
             action={
-              <Button variant="primary" onClick={() => setDialogOpen(true)}>
-                <Plus size={16} />
-                Create your first project
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => void handleOpenFile()} disabled={busy}>
+                  <FolderOpen size={16} />
+                  Open…
+                </Button>
+                <Button variant="primary" onClick={() => void requestNewProject()} disabled={busy}>
+                  <Plus size={16} />
+                  Create your first project
+                </Button>
+              </div>
             }
           />
         ) : (
           <>
             <div className="mb-4 flex items-center gap-2">
-              <div className="relative flex-1 max-w-xs">
-                <Search
-                  size={14}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
-                />
+              <div className="relative max-w-xs flex-1">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
@@ -159,8 +166,10 @@ export function Dashboard() {
                   <ProjectCard
                     key={project.id}
                     project={project}
-                    onOpen={handleOpen}
-                    onDelete={setDeleteTarget}
+                    removal={backend.removal}
+                    isOpen={openRef?.id === project.id}
+                    onOpen={(p) => void openStoredProject({ id: p.id, name: p.name, path: p.path })}
+                    onRemove={setRemoveTarget}
                   />
                 ))}
               </div>
@@ -169,39 +178,34 @@ export function Dashboard() {
         )}
       </div>
 
-      <NewProjectDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onCreate={handleCreate} />
-
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDeleteTarget(null);
-          }}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={`Delete ${deleteTarget.name}`}
-            className="w-full max-w-sm rounded-overlay border border-border-base bg-panel p-5 shadow-2xl"
-          >
-            <h2 className="text-sm font-semibold text-text-primary">Delete project?</h2>
-            <p className="mt-2 text-sm text-text-secondary">
-              “{deleteTarget.name}” will be permanently removed. This cannot be undone.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
+      {removeTarget && (
+        <Dialog
+          title={isForget ? 'Remove from recent projects?' : 'Delete project?'}
+          role="alertdialog"
+          testId="remove-project-dialog"
+          onClose={() => setRemoveTarget(null)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRemoveTarget(null)}>
                 Cancel
               </Button>
-              <Button
-                variant="danger"
-                onClick={() => void handleDelete(deleteTarget)}
-                data-testid="confirm-delete"
-              >
-                Delete
+              <Button variant="danger" onClick={() => void handleRemove(removeTarget)} data-testid="confirm-delete">
+                {isForget ? 'Remove' : 'Delete'}
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-sm text-text-secondary">
+            {isForget ? (
+              <>
+                “{removeTarget.name}” will be removed from this list. The project file stays on disk
+                {removeTarget.path ? ` at ${removeTarget.path}` : ''}.
+              </>
+            ) : (
+              <>“{removeTarget.name}” will be permanently deleted from browser storage. This cannot be undone.</>
+            )}
+          </p>
+        </Dialog>
       )}
     </div>
   );

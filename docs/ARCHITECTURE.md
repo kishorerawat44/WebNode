@@ -101,6 +101,20 @@ Rules:
 - The document is the only state source. UI state (selection, panel layout, viewport camera) is **session state**, not document state — it is not serialized.
 - Changes to the document are the only way features affect the project. This is the mechanism that makes "every control actually works" verifiable: every control writes to the document.
 
+### 4.1 Document model v1 — implementation status and limitations (Milestone 3.1R)
+
+- **Schema v1** (`src/core/document/types.ts`) implements a subset of the tree above: `meta`, `website.sections`, `scene` (objects, cameras, lights, environment), `animations.tracks`, `effects.instances`, `nodeGraph` (nodes, edges). `scene.assets`, section `bindings` and node `ports` are not modelled yet.
+- **Validation on load** (`validate.ts`): structural corruption (wrong types, missing collections, non-string or duplicate ids, unknown future schema versions) is **rejected** with a user-readable message; the app never crashes on a malformed file. **Referential problems** (dangling edge endpoints, parents, animation targets) are **reported, not rejected**, in the Validation panel so a user can still open and repair a project.
+- **Ids** are generated with `crypto.randomUUID` (prefixed by kind); ids are opaque strings and are validated for uniqueness per collection on load.
+- **Migration:** `migration.ts` upgrades older files and refuses files from a newer schema. Any future schema change (e.g. model v2 — TD-016) must add a migration step and fixtures.
+- **History (v1):** whole-document snapshots of document content only; session/UI state never enters history. Snapshot history is adequate for v1 sizes; a transactional/patch history is a future decision (TD-015).
+
+### 4.2 Persistence (Milestone 3.1R)
+
+- **Desktop (Tauri):** each project is a single `.nodeweb.json` file at a location the user chooses. All file I/O goes through NODEWEB's own Rust commands (`src-tauri/src/projects.rs`); the webview has **no filesystem permission** and no fs plugin. Commands only touch paths the user picked in a native dialog or that are in the app-owned recent-projects index; writes are atomic; files over 64 MiB are refused. See TD-018.
+- **Browser (dev/E2E target):** projects are stored in IndexedDB through one cached connection (falls back to in-memory storage when IndexedDB is unavailable, with an explicit notice); Open… imports a file via the browser file picker. A project bundle format with assets is TD-017.
+- **Removal semantics:** desktop "Remove" forgets the project from the recent list (the file stays on disk); browser "Delete" deletes the stored copy. The open project cannot be removed.
+
 ## 5. The IR (Intermediate Representation)
 
 The IR is the compiler core's output. It is a **typed, dependency-ordered instruction stream** describing everything the site must do:

@@ -17,11 +17,12 @@ interface TabsProps {
 /** Tab list for dock panels (§12: default / active states). */
 export function Tabs({ items, active, onChange, className }: TabsProps) {
   return (
-    <div className={cn('flex items-center gap-0.5 border-b border-border-base', className)}>
+    <div role="tablist" className={cn('flex items-center gap-0.5 border-b border-border-base', className)}>
       {items.map((item) => (
         <button
           key={item.id}
           type="button"
+          role="tab"
           onClick={() => onChange(item.id)}
           aria-selected={active === item.id}
           className={cn(

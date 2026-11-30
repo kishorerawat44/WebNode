@@ -3,23 +3,25 @@
  *
  * Project files are versioned JSON documents written through this
  * interface. Two real backends implement it:
- *  - TauriFsBackend — production desktop path: native file dialogs +
- *    real filesystem I/O via @tauri-apps/plugin-fs.
- *  - BrowserBackend — dev/test path: IndexedDB-backed storage with an
- *    in-memory fallback when IndexedDB is unavailable (e.g. jsdom).
+ *  - TauriBackend — production desktop path: native file dialogs and
+ *    filesystem I/O performed by the Rust core (src-tauri/src/projects.rs),
+ *    restricted to files the user picked (security boundary, TD-018).
+ *  - BrowserBackend — dev/test path: IndexedDB-backed storage, with an
+ *    in-memory fallback only where IndexedDB does not exist (jsdom).
  *
  * The UI never fakes file I/O: every action goes through the backend
- * that is actually active.
+ * that is actually active. Failures reject with a PersistenceError.
+ * A user cancelling a picker is not an error: pickers resolve to `null`.
  */
 import type { ProjectDocument } from '../document/types';
 
 /** Reference identifying a stored project. */
 export interface ProjectRef {
-  /** Stable id of the stored project. */
+  /** Stable id of the stored project (desktop: the absolute file path). */
   id: string;
   /** Display name. */
   name: string;
-  /** Absolute file path on disk (Tauri backend). Absent for browser storage. */
+  /** Absolute file path on disk (desktop backend). Absent for browser storage. */
   path?: string;
 }
 
@@ -28,47 +30,74 @@ export interface ProjectSummary {
   id: string;
   name: string;
   path?: string;
-  /** Last modification time (epoch ms). */
+  /** Last saved time (epoch ms). */
   modified: number;
-  /** Scene/section/graph counts for the project card (read from the document). */
+  /**
+   * Content counts read from the document, or null when the stored file
+   * could not be read (moved, deleted, corrupt). Labels must match the
+   * document model: scene *objects*, website *sections*, graph *nodes*.
+   */
   counts: {
-    scenes: number;
+    objects: number;
     sections: number;
     nodes: number;
-  };
+  } | null;
+  /** Why the project could not be read, when counts are null. */
+  unavailableReason?: string;
 }
 
 export type BackendKind = 'tauri' | 'browser';
 
+/**
+ * What removing a project from the Dashboard does:
+ *  - 'delete' — the backend owns the storage (IndexedDB); the project is erased.
+ *  - 'forget' — the project is a user file on disk; it is only removed from
+ *    the recent-projects list and the file is left untouched.
+ */
+export type ProjectRemoval = 'delete' | 'forget';
+
 export interface StorageBackend {
   readonly kind: BackendKind;
+  readonly removal: ProjectRemoval;
 
-  /** List all stored projects for the Dashboard. */
+  /**
+   * A warning the Dashboard must show when storage is degraded (e.g. the
+   * browser has no IndexedDB, so projects only live until the tab closes).
+   * `null` when storage is durable. Optional: durable backends omit it.
+   */
+  storageNotice?(): string | null;
+
+  /** List stored / recent projects for the Dashboard. */
   listProjects(): Promise<ProjectSummary[]>;
 
-  /** Create a new project document and persist it. Returns its reference. */
-  createProject(name: string, doc: ProjectDocument): Promise<ProjectRef>;
+  /**
+   * Create a new project document and persist it. Desktop: asks for the
+   * file location with a native save dialog. Resolves to `null` when the
+   * user cancels.
+   */
+  createProject(name: string, doc: ProjectDocument): Promise<ProjectRef | null>;
 
-  /** Open (load) a stored project by reference. */
+  /** Open (load, migrate, validate) a stored project by reference. */
   openProject(ref: ProjectRef): Promise<ProjectDocument>;
 
   /** Save (overwrite) the document at the reference. */
   saveProject(ref: ProjectRef, doc: ProjectDocument): Promise<void>;
 
-  /** Delete a stored project. */
-  deleteProject(ref: ProjectRef): Promise<void>;
+  /** Remove a project from the Dashboard (see `removal`). */
+  removeProject(ref: ProjectRef): Promise<void>;
 
   /**
-   * Native "open file" picker (Tauri backend only). Returns the chosen
-   * project file reference, or null when cancelled. The browser backend
-   * does not provide this; the UI lists stored projects instead.
+   * "Open…" — let the user choose an existing project file. Desktop: native
+   * open dialog. Browser: file picker that imports the chosen file into
+   * browser storage. Resolves to `null` when cancelled; rejects with a
+   * PersistenceError('invalid_document') for unreadable files.
    */
-  pickProjectFile?(): Promise<ProjectRef | null>;
+  pickProjectFile(): Promise<ProjectRef | null>;
 
   /**
-   * Native "save file" picker (Tauri backend only). Returns the chosen
-   * path reference, or null when cancelled. The browser backend derives
-   * the reference from a name instead.
+   * "Save As…" — choose where the project is written. Desktop: native save
+   * dialog (folder + file name). Browser: a new stored entry with the given
+   * name. Resolves to `null` when cancelled.
    */
-  pickSavePath?(suggestedName: string): Promise<ProjectRef | null>;
+  pickSavePath(projectName: string): Promise<ProjectRef | null>;
 }

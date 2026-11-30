@@ -2,7 +2,7 @@
 
 **NodeWeb** — professional visual software for creating interactive, cinematic, 3D websites without writing code.
 
-**Status (2026-11-30):** Phase 1 research/architecture is **approved and closed**. Phase 2 UI/UX design is **approved and closed**. **Phase 3 is authorized; Milestone 3.1 (Application Foundation & Shell) is COMPLETE and verified** — app shell, approved design system, dashboard, empty-state workspaces, project New/Open/Save/Save-As, document model + Zustand stores, 40/40 unit tests, 3/3 E2E tests, production build and Tauri Rust build passing. **Phase 3.2 has not started — awaiting user review of the 3.1 completion report.**
+**Status (2026-11-30):** Phase 1 research/architecture is **approved and closed**. Phase 2 UI/UX design is **approved and closed**. **Phase 3 is authorized.** Milestone 3.1 (Application Foundation & Shell) was delivered, but the 2026-11-30 full-project audit found functional defects and verification claims that were not true (e.g. a Tauri `cargo build` that was never run). **Milestone 3.1R (Foundation Remediation) fixes those defects** and is implemented and awaiting user review; its Rust/Tauri side still requires verification on Windows. Phase 3 closes with 3.1R. **Phase 4 has not started.** There is no "Phase 3.2".
 
 **Document map:**
 
@@ -176,7 +176,7 @@ Full detail (subphases, dependencies, completion criteria): `docs/ROADMAP.md`.
 |---|---|---|
 | 1 | Project research and architecture | Architecture doc, IR spec, document model schema |
 | 2 | Complete UI/UX design | Wireframes, flows, design system |
-| 3 | Application foundation | Runnable Tauri app, document model, project persistence — **Milestone 3.1 COMPLETE (2026-11-30)** |
+| 3 | Application foundation | Runnable Tauri app, document model, project persistence — Milestone 3.1 delivered; **Milestone 3.1R remediation implemented, awaiting review (2026-11-30)** |
 | 4 | Workspace and panel system | Docking panels, shared selection model |
 | 5 | Node editor | Working visual node editor on @xyflow/react |
 | 6 | Node graph data system | Typed serializable graph model + validation |
@@ -236,4 +236,4 @@ No phase is started or skipped without this gate. **Never move to a new phase wi
 
 ## 16. Approval Process
 
-Before implementation begins, the user approves the technology stack, MVP scope, phase-gate process, and desktop-first (Tauri) direction. **Phase 1 is approved and closed; Phase 2 design is approved and closed; Phase 3 is authorized. Milestone 3.1 is implemented and verified — it is awaiting user approval before Milestone 3.2 begins.**
+Before implementation begins, the user approves the technology stack, MVP scope, phase-gate process, and desktop-first (Tauri) direction. **Phase 1 is approved and closed; Phase 2 design is approved and closed; Phase 3 is authorized. Milestones 3.1 and 3.1R are implemented; 3.1R awaits user review and Windows native verification before Phase 4 may begin.**

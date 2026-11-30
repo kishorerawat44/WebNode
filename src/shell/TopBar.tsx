@@ -1,27 +1,29 @@
 import { Redo2, Save, Settings, Undo2, Hexagon } from 'lucide-react';
 import { useDocumentStore } from '../core/store/documentStore';
 import { useSessionStore } from '../core/store/sessionStore';
-import { useToastStore } from '../core/store/toastStore';
+import { saveCurrentProject } from '../core/files/fileActions';
 import { WORKSPACES } from '../workspaces/registry';
 import { cn } from '../ui/cn';
 import { IconButton } from '../ui/IconButton';
+import { FileMenu } from './FileMenu';
+import { ProjectNameField } from './ProjectNameField';
 
 /**
- * Top bar (§4.1): brand, project name + save status, workspace tabs,
- * undo/redo, settings. Every control is wired to the store.
+ * Top bar (§4.1): brand, File menu, project name + save status, workspace
+ * tabs, undo/redo, settings, quick save. Every control is wired to the store.
  */
 export function TopBar() {
   const document = useDocumentStore((s) => s.document);
   const dirty = useDocumentStore((s) => s.dirty);
-  const saving = useDocumentStore((s) => s.saving);
+  const saving = useDocumentStore((s) => s.busy === 'saving');
+  const busy = useDocumentStore((s) => s.busy !== null);
   const undo = useDocumentStore((s) => s.undo);
   const redo = useDocumentStore((s) => s.redo);
-  const canUndo = useDocumentStore((s) => s.canUndo());
-  const canRedo = useDocumentStore((s) => s.canRedo());
+  const canUndo = useDocumentStore((s) => s.canUndo);
+  const canRedo = useDocumentStore((s) => s.canRedo);
   const workspace = useSessionStore((s) => s.workspace);
   const setWorkspace = useSessionStore((s) => s.setWorkspace);
   const setSettingsOpen = useSessionStore((s) => s.setSettingsOpen);
-  const pushToast = useToastStore((s) => s.push);
 
   const saveStatus = saving
     ? { label: 'Saving…', className: 'text-text-secondary' }
@@ -29,7 +31,7 @@ export function TopBar() {
       ? { label: 'Unsaved changes', className: 'text-warning' }
       : document
         ? { label: 'Saved', className: 'text-success' }
-        : { label: 'No project', className: 'text-text-muted' };
+        : null;
 
   return (
     <header className="flex h-12 items-center gap-2 border-b border-border-base bg-panel px-3">
@@ -39,12 +41,12 @@ export function TopBar() {
         <span className="text-sm font-semibold tracking-wide text-text-primary">NODEWEB</span>
       </div>
 
+      <FileMenu />
+
       {/* Project name + save status */}
       <div className="flex min-w-0 items-center gap-2 border-l border-border-base pl-3">
-        <span className="truncate text-sm text-text-primary" title={document?.meta.name ?? 'No project open'}>
-          {document?.meta.name ?? 'No project open'}
-        </span>
-        <span className={cn('shrink-0 text-xs', saveStatus.className)}>{saveStatus.label}</span>
+        <ProjectNameField />
+        {saveStatus && <span className={cn('shrink-0 text-xs', saveStatus.className)}>{saveStatus.label}</span>}
       </div>
 
       {/* Workspace tabs */}
@@ -75,10 +77,10 @@ export function TopBar() {
 
       {/* Undo / redo */}
       <div className="flex items-center gap-0.5 border-l border-border-base pl-2">
-        <IconButton label="Undo (Ctrl+Z)" size={16} onClick={undo} disabled={!canUndo}>
+        <IconButton label="Undo (Ctrl+Z)" disabledReason="nothing to undo" size={16} onClick={undo} disabled={!canUndo}>
           <Undo2 size={16} />
         </IconButton>
-        <IconButton label="Redo (Ctrl+Y)" size={16} onClick={redo} disabled={!canRedo}>
+        <IconButton label="Redo (Ctrl+Y)" disabledReason="nothing to redo" size={16} onClick={redo} disabled={!canRedo}>
           <Redo2 size={16} />
         </IconButton>
       </div>
@@ -93,12 +95,9 @@ export function TopBar() {
         <IconButton
           label="Save (Ctrl+S)"
           size={16}
-          onClick={() => {
-            void (async () => {
-              const ok = await useDocumentStore.getState().saveProject();
-              pushToast(ok ? 'success' : 'error', ok ? 'Project saved' : 'Save failed');
-            })();
-          }}
+          disabled={busy}
+          disabledReason="a file operation is in progress"
+          onClick={() => void saveCurrentProject()}
         >
           <Save size={16} />
         </IconButton>

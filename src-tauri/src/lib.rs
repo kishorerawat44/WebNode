@@ -1,42 +1,26 @@
-//! NODEWEB desktop shell (Phase 3 — Milestone 3.1).
+//! NODEWEB desktop shell (Phase 3 — Milestone 3.1R).
 //!
-//! The Tauri 2.13 window hosts the React application and provides the
-//! filesystem + native file dialog capabilities used by the persistence
-//! backend (project create/open/save/save-as). No application logic
-//! lives here; all state flows through the document model in the web
-//! layer.
+//! The Tauri 2.13 window hosts the React application. Project file I/O is
+//! provided by the app commands in [`projects`] — the webview has no
+//! general filesystem permission (see TD-018 in docs/TECHNICAL_DECISIONS.md).
+//! No application logic lives here; all state flows through the document
+//! model in the web layer.
 
-use rfd::FileDialog;
-
-/// Native "open file" dialog. Returns the chosen file path, or null when
-/// the user cancels. `filters` is a list of `[name, [extensions]]`.
-#[tauri::command]
-fn open_dialog(filters: Option<Vec<(String, Vec<String>)>>) -> Option<String> {
-    let mut dialog = FileDialog::new().set_title("Open NODEWEB project");
-    if let Some(filters) = filters {
-        for (name, extensions) in filters {
-            dialog = dialog.add_filter(&name, &extensions);
-        }
-    }
-    dialog.pick_file().map(|path| path.to_string_lossy().into_owned())
-}
-
-/// Native "save file" dialog. Returns the chosen path, or null when the
-/// user cancels.
-#[tauri::command]
-fn save_dialog(suggested_name: String) -> Option<String> {
-    FileDialog::new()
-        .set_title("Save NODEWEB project")
-        .set_file_name(&suggested_name)
-        .save_file()
-        .map(|path| path.to_string_lossy().into_owned())
-}
+mod projects;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![open_dialog, save_dialog])
+        .manage(projects::AuthorizedPaths::default())
+        .invoke_handler(tauri::generate_handler![
+            projects::pick_open_project,
+            projects::pick_save_project,
+            projects::read_project_file,
+            projects::write_project_file,
+            projects::list_recent_projects,
+            projects::record_recent_project,
+            projects::forget_recent_project,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running NODEWEB");
 }
