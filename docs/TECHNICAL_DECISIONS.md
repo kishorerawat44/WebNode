@@ -189,3 +189,58 @@ These decisions were made in Phase 1 and remain canonical; they are referenced h
 | TD-014d | Effect node additions beyond the catalog: governed by extension rules | DECIDED (governed) |
 
 > `ARCHITECTURE.md` §10 remains the operational decision log for implementation-phase decisions; this file is the canonical reference for major architectural decisions. Where they overlap, this file wins for the decision identity, and `ARCHITECTURE.md` references the IDs above.
+
+---
+
+## Milestone 3.1R decisions (2026-11-30)
+
+## TD-015 — Undo history: snapshot history for v1; transactional history DEFERRED
+
+- **Problem:** 3.1 history recorded non-document operations, Save As could leave history pointing at the old identity, and dirty state drifted from the saved content.
+- **Decision (v1, implemented):** history stores whole-document snapshots of **document content only**. Session/UI state (workspace, panels, density, selection) never enters history. Dirty state is computed by comparing a content key of the current document with the key of the last saved document, so undoing back to the saved state clears "Unsaved changes". Save As rebases every snapshot onto the new identity (`history.rebase`) and drops steps that became no-ops (`history.compact`), adding no entry itself.
+- **Deferred:** a transactional/patch-based history (grouped edits, coalescing of drags/typing, memory-bounded diffs, selection restore) is needed once editors produce frequent fine-grained edits. Decide in **Phase 4/5**, before the first continuous-edit editor lands.
+- **Consequences:** memory cost is O(history × document size); acceptable for v1 documents (no geometry data in the document).
+- **Status:** **DECIDED (v1)**; redesign **DEFERRED**.
+
+## TD-016 — Document model v2: DEFERRED
+
+- **Problem:** schema v1 implements a subset of `ARCHITECTURE.md` §4 (no `scene.assets`, section bindings, node ports). Adding them is a schema change.
+- **Decision:** no model v2 in 3.1R. v1 is hardened instead (structural validation, safe ids, reported reference problems). Any v2 must ship a migration step from v1 with fixture files and round-trip tests.
+- **When:** with the first phase that needs the new fields (assets — Phase 8; node ports — Phase 5/6).
+- **Status:** **DEFERRED.**
+
+## TD-017 — Project bundle format (document + assets): DEFERRED to Phase 8
+
+- **Problem:** a single `.nodeweb.json` file cannot carry binary assets (GLB, textures, media).
+- **Decision:** 3.1R keeps the single-file JSON format (TD-014a). The bundle layout (folder vs. archive, asset references, relative paths) is decided with asset import in Phase 8, together with browser-target export/import of bundles.
+- **Status:** **DEFERRED.**
+
+## TD-018 — Desktop filesystem security boundary: NODEWEB Rust commands, no fs plugin
+
+- **Problem:** 3.1 used `@tauri-apps/plugin-fs` without the required capabilities (all I/O failed at runtime) and built paths by string concatenation. Granting the fs plugin a broad scope would let any script in the webview read or write user files.
+- **Options investigated:** (A) fs plugin with a broad `$HOME/**` scope; (B) fs plugin with per-file scopes granted at runtime; (C) app-defined Rust commands that only operate on authorized paths.
+- **Decision:** **(C).** The fs plugin was removed. All project I/O goes through the commands in `src-tauri/src/projects.rs`:
+  - `pick_open_project` / `pick_save_project` show native dialogs (rfd, async, parented to the window). The chosen path is added to an in-memory authorized set.
+  - `read_project_file` / `write_project_file` accept only absolute `*.json` paths that are in the authorized set or in the recent-projects index.
+  - `list_recent_projects` / `record_recent_project` / `forget_recent_project` manage the index in the app data directory. It is written only by these commands and only records authorized paths.
+  - Writes are atomic (temp file, fsync, rename). Reads refuse non-files and files over 64 MiB.
+  - Paths use `PathBuf` (never string concatenation) and must be valid UTF-8 so they round-trip to the web layer. Windows drive and UNC paths are supported.
+  - Errors cross IPC as `{kind, message}` with kinds `not_found | permission_denied | invalid_path | forbidden | too_large | io`, mapped to user-readable messages by `src/core/persistence/errors.ts`.
+- **Capabilities:** `core:default` plus `core:window:allow-destroy` (needed so the close guard can close the window after the user confirms). No fs, shell, http or dialog plugin permissions.
+- **CSP:** enabled (was `null`). Production policy (`src-tauri/tauri.conf.json` → `app.security.csp`):
+  - `default-src`, `script-src` and `style-src` are `'self'`.
+  - `img-src 'self' data: blob:` and `font-src 'self' data:`.
+  - `connect-src ipc: http://ipc.localhost`.
+  - `object-src`, `form-action` and `frame-src` are `'none'`; `base-uri 'self'`.
+  - **No `unsafe-inline` or `unsafe-eval`.** Tauri adds nonces/hashes for its own injected scripts at build time.
+  - `devCsp` additionally allows inline scripts/styles and the Vite dev server (HMR) — dev only.
+  - The production bundle is E2E-tested under the production policy: zero violations, and an injected inline script is blocked.
+- **Residual risk:** the recent-projects index is trusted as an authorization source. A local process that can already write the user's app data directory could add paths to it. That attacker already has the user's file access, so this is accepted.
+- **Verification status:** Rust unit tests are written (`cargo test` in `src-tauri`) but **were not run in the agent sandbox** (no Rust toolchain). The Windows steps are in `docs/PHASE3_MILESTONE_31R_REMEDIATION_REPORT.md`.
+- **Date:** 2026-11-30. **Status:** **DECIDED (implemented; native verification pending).**
+
+## TD-019 — Panel docking and layout persistence: DEFERRED to Phase 4
+
+- **Problem:** `UI_UX_DESIGN.md` §4.1.1 specifies docking, presets and "saved per project", while `ARCHITECTURE.md` §4 forbids UI state in the document.
+- **Decision:** layout is UI state. It is never serialized into the project document or its history. Per-project layout is stored separately, keyed by project id (desktop: app data directory; browser: local storage/IndexedDB). The docking engine and its persistence are designed and implemented in **Phase 4**. 3.1R ships fixed dock regions; the bottom dock hosts only the real Validation panel.
+- **Status:** **DEFERRED.**

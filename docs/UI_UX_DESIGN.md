@@ -79,6 +79,7 @@ Rules: accent is never used for decoration; category colors appear only on node 
 - **Spacing scale (4 pt grid):** 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64.
 - **Radius:** 4px (inputs, buttons), 6px (cards, panels), 8px (dialogs, nodes).
 - **Elevation:** 1px borders + subtle shadow on floating elements (palette, menus, dialogs); panels are border-separated, not shadowed.
+- **Density (implemented 3.1R):** Settings → Density offers **Comfortable** (default, 4 px spacing unit) and **Compact** (3.5 px unit — tighter padding, gaps and panel widths; text size unchanged). It is applied app-wide through `html[data-density]` scaling the spacing token, persisted in local storage, and never changes dialog/container widths (those use container tokens, not spacing).
 
 ### 3.4 Icons
 
@@ -119,6 +120,8 @@ All interactive components implement: **default · hover · active · focus (acc
 - **Right dock:** Properties (always present when something is selected), Outline (scene/section tree), Assets (when useful). Tabbed, dockable, collapsible.
 - **Status bar:** current selection type, viewport stats (Phase 8+), validation summary, unsaved indicator.
 
+> **Implementation status (Milestone 3.1R):** the bottom dock currently hosts a single real panel — **Validation** (document reference checks). The Timeline and Node Editor tabs shown above were removed from the dock in 3.1R because they only switched the main workspace (misleading); they return as real dock panels with the Phase 4 panel system. The project name in the top bar supports inline rename (Enter commits, Esc cancels; one undo step).
+
 ### 4.1.1 Docking, split views, and workspace presets
 
 The workspace is a configurable panel layout. Panel layout is UI preference state, separate from the website/scene document content.
@@ -136,6 +139,8 @@ The workspace is a configurable panel layout. Panel layout is UI preference stat
 - Layout preset changes must preserve project selection and editing state when possible. If a panel cannot be restored, show a non-blocking recovery notice.
 - **Multi-view:** supported panels may be opened in more than one view only if the view is read-only or shares a single underlying selection/document state; duplicate editable hosts are not allowed to create conflicting state.
 - The active preset is saved per project and optionally as an application default. Reset Layout restores the selected workspace preset.
+
+> **Clarification (3.1R):** "saved per project" does **not** mean stored in the project document. Per the document rules (`ARCHITECTURE.md` §4), panel layout is UI state and is never serialized into the `.nodeweb.json` document or its undo history. Per-project layout persistence uses a separate store keyed by project id — designed in Phase 4 (TD-019). The docking engine itself is Phase 4 scope; 3.1R ships fixed dock regions only.
 
 ### 4.2 Workspace entry points
 
@@ -427,11 +432,29 @@ The canvas uses a visual layout model; users do not write CSS. The selected cont
 | Ctrl+Shift+F | Fit selection/content (context-aware) |
 | Esc | Deselect / close palette/menu |
 
+**Implementation status (Milestone 3.1R).** Bound today — every binding has a real consumer:
+
+| Shortcut | Action | Fires while typing in a field? |
+|---|---|---|
+| Ctrl+S | Save project | Yes (save is safe from anywhere) |
+| Ctrl+Shift+S | Save As | Yes |
+| Ctrl+O | Open project | No |
+| Ctrl+N | New project (guarded by the unsaved-changes prompt) | No |
+| Ctrl+Z | Undo (document) | No — the field's own text undo runs |
+| Ctrl+Y / Ctrl+Shift+Z | Redo (document) | No — the field's own redo runs |
+| Ctrl+Shift+G | Focus Node Editor workspace | No |
+| Ctrl+P | Preview workspace | No |
+| Ctrl+E | Export workspace | No |
+| Esc | Deselect (dialogs/menus handle their own Esc first) | No |
+
+Rules enforced in `src/core/shortcuts/useShortcuts.ts` (unit- and E2E-tested): no shortcut fires while a modal dialog is open; held-key auto-repeat never re-triggers an action (Ctrl+N cannot stack dialogs); text inputs, textareas, selects and contenteditable elements keep their native editing keys; a single window listener is installed and removed on unmount. **Not bound yet** (no consumer exists — they arrive with their features): Ctrl+D, Delete/Backspace, N, F, G/R/S, Space, Tab, Ctrl+I, Ctrl+C/V, Ctrl+Shift+F. Shortcut configuration in Settings is not implemented yet.
+
 Shortcuts are configurable in Settings; the table defines defaults. Conflicts are resolved by focus context: workspace-specific shortcuts only fire when that workspace/panel has focus. **Ctrl+N** is reserved for New Project; **Ctrl+Shift+G** focuses Node Editor; **N** opens the node palette only when the graph is focused; **Space** plays/pauses only when Timeline is focused; **Tab** focuses Timeline. Otherwise Space is reserved for the focused tool's documented navigation behavior and never hijacks text input.
 
 ### 9.2 Menus
 
 - **File:** New Project (Ctrl+N), Open, Save (Ctrl+S), Save As, Import Assets (Ctrl+I), Export (Ctrl+E), Settings, Exit.
+  - *Implemented in 3.1R:* New Project…, Open…, Save, Save As…, Close Project, Settings…. Save/Save As/Close are disabled with an explanatory tooltip when no project is open. Import Assets and Export are omitted until their phases (no purposeless controls, §8); Exit is provided by the window's close button, which runs the same unsaved-changes guard.
 - **Edit:** Undo, Redo, Duplicate, Delete, Find (assets/nodes).
 - **View:** Zoom in/out/fit, toggle panels, toggle grid/gizmos/stats, breakpoint switch (canvas), device (preview).
 - **Insert:** Add section, Add primitive, Add node (palette), Add light/camera.
