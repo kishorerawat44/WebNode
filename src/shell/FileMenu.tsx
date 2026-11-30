@@ -9,6 +9,7 @@ import {
   requestSaveAs,
   saveCurrentProject,
 } from '../core/files/fileActions';
+import { importProjectPackageFile } from '../export/projectPackage';
 import { cn } from '../ui/cn';
 
 interface MenuItem {
@@ -20,8 +21,8 @@ interface MenuItem {
 }
 
 /**
- * File menu (UI_UX_DESIGN.md §9.2): New, Open, Save, Save As, Close
- * Project, Settings. Import Assets / Export / Exit are not listed until they
+ * File menu (UI_UX_DESIGN.md §9.2): New, Open, Import Project Package
+ * (.nodeweb.zip with assets), Save, Save As, Close Project, Settings. Import Assets / Export / Exit are not listed until they
  * have a working implementation (Import: Phase 9 asset pipeline; Export:
  * Phase 15; Exit: the window's own close button, guarded for unsaved changes).
  * Keyboard: Enter/Space opens, ↑/↓ move, Esc closes and returns focus.
@@ -30,6 +31,7 @@ export function FileMenu() {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const packageInput = useRef<HTMLInputElement>(null);
   const hasProject = useDocumentStore((s) => s.document !== null);
   const busy = useDocumentStore((s) => s.busy);
   const setSettingsOpen = useSessionStore((s) => s.setSettingsOpen);
@@ -38,6 +40,7 @@ export function FileMenu() {
   const items: (MenuItem | 'separator')[] = [
     { id: 'new', label: 'New Project…', shortcut: 'Ctrl+N', disabled: busy !== null, run: () => void requestNewProject() },
     { id: 'open', label: 'Open…', shortcut: 'Ctrl+O', disabled: busy !== null, run: () => void openProjectFromFile() },
+    { id: 'import-package', label: 'Import Project Package…', disabled: busy !== null, run: () => packageInput.current?.click() },
     'separator',
     { id: 'save', label: 'Save', shortcut: 'Ctrl+S', disabled: needsProject, run: () => void saveCurrentProject() },
     {
@@ -87,6 +90,19 @@ export function FileMenu() {
 
   return (
     <div className="relative">
+      <input
+        ref={packageInput}
+        type="file"
+        accept=".zip,application/zip"
+        className="hidden"
+        aria-label="Project package file"
+        data-testid="package-input"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (file) void importProjectPackageFile(file);
+        }}
+      />
       <button
         ref={buttonRef}
         type="button"

@@ -166,6 +166,7 @@ describe('Shell', () => {
       expect(items.map((item) => item.textContent)).toEqual([
         'New Project…Ctrl+N',
         'Open…Ctrl+O',
+        'Import Project Package…',
         'SaveCtrl+S',
         'Save As…Ctrl+Shift+S',
         'Close Project',

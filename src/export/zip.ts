@@ -129,8 +129,22 @@ export async function createZip(entries: readonly ZipInput[], now = new Date()):
   return out;
 }
 
-/** Read entry names + stored/deflated payloads (used by tests and import checks). */
-export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+export interface ReadZipLimits {
+  /** Maximum number of entries (default 20 000). */
+  maxEntries?: number;
+  /** Maximum total uncompressed size in bytes (default 1 GiB). */
+  maxTotalBytes?: number;
+}
+
+/**
+ * Read entry names + stored/deflated payloads (tests and project-package
+ * import). Declared sizes are checked against the limits before inflating,
+ * and every inflated entry must match its declared size, so a crafted
+ * archive cannot claim small sizes and expand without bound unnoticed.
+ */
+export async function readZip(bytes: Uint8Array, limits: ReadZipLimits = {}): Promise<Map<string, Uint8Array>> {
+  const maxEntries = limits.maxEntries ?? 20_000;
+  const maxTotal = limits.maxTotalBytes ?? 1024 * 1024 * 1024;
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= 0; i--) {
@@ -141,12 +155,17 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
   }
   if (eocd < 0) throw new Error('Not a ZIP archive.');
   const count = v.getUint16(eocd + 10, true);
+  if (count > maxEntries) throw new Error(`The archive has too many entries (${count}).`);
   let p = v.getUint32(eocd + 16, true);
+  let total = 0;
   const out = new Map<string, Uint8Array>();
   const dec = new TextDecoder();
   for (let i = 0; i < count; i++) {
     const method = v.getUint16(p + 10, true);
     const csize = v.getUint32(p + 20, true);
+    const usize = v.getUint32(p + 24, true);
+    total += usize;
+    if (total > maxTotal) throw new Error('The archive is too large to import.');
     const nlen = v.getUint16(p + 28, true);
     const elen = v.getUint16(p + 30, true);
     const clen = v.getUint16(p + 32, true);
@@ -155,10 +174,12 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
     const lnlen = v.getUint16(local + 26, true);
     const lelen = v.getUint16(local + 28, true);
     const data = bytes.subarray(local + 30 + lnlen + lelen, local + 30 + lnlen + lelen + csize);
-    if (method === 0) out.set(name, data.slice());
-    else if (method === 8) {
-      out.set(name, await pump(new DecompressionStream('deflate-raw'), data));
-    } else throw new Error(`Unsupported compression method ${method}.`);
+    let entry: Uint8Array;
+    if (method === 0) entry = data.slice();
+    else if (method === 8) entry = await pump(new DecompressionStream('deflate-raw'), data);
+    else throw new Error(`Unsupported compression method ${method}.`);
+    if (entry.length !== usize) throw new Error(`Damaged archive entry “${name}”.`);
+    out.set(name, entry);
     p += 46 + nlen + elen + clen;
   }
   return out;
