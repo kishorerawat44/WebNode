@@ -8,6 +8,9 @@ import {
   Grid3x3,
   Group,
   Magnet,
+  Pause,
+  Play,
+  Square,
   MousePointer2,
   Move3d,
   Plus,
@@ -17,6 +20,7 @@ import {
   Ungroup,
 } from 'lucide-react';
 import { useDocumentStore } from '../../core/store/documentStore';
+import { editorRuntime } from '../../runtime/editorRuntime';
 import { useEditorStore, type TransformTool } from '../../core/store/editorStore';
 import { useSessionStore } from '../../core/store/sessionStore';
 import { GEOMETRY_LABELS, LIGHT_LABELS } from '../../core/document/factory';
@@ -68,6 +72,9 @@ export function ViewportToolbar() {
   const toggleAxes = useEditorStore((s) => s.toggleAxes);
   const toggleSnap = useEditorStore((s) => s.toggleSnap);
   const view = useViewportView();
+  const playing = useEditorStore((s) => s.playing);
+  const setPlaying = useEditorStore((s) => s.setPlaying);
+  const scrollProgress = useEditorStore((s) => s.scrollProgress);
   const selection = useSessionStore((s) => s.selection);
   const selected = useSessionStore((s) => s.selected);
   const doc = useDocumentStore((s) => s.document);
@@ -157,6 +164,34 @@ export function ViewportToolbar() {
       </IconButton>
       <IconButton label={showAxes ? 'Hide axes' : 'Show axes'} aria-pressed={showAxes} className={cn(showAxes && 'text-accent')} onClick={toggleAxes}>
         <Axis3d size={16} />
+      </IconButton>
+      <div className="flex-1" />
+      {playing && (
+        <label className="flex items-center gap-1 text-[11px] text-text-secondary" title="Simulated page scroll (mouse wheel over the viewport while playing)">
+          Scroll
+          <input
+            type="range"
+            aria-label="Simulated scroll"
+            className="w-24 accent-accent"
+            min={0}
+            max={1}
+            step={0.01}
+            value={scrollProgress}
+            onChange={(e) => editorRuntime.setScrollProgress(Number(e.target.value))}
+          />
+          <span className="w-8 font-mono">{Math.round(scrollProgress * 100)}%</span>
+        </label>
+      )}
+      <IconButton
+        label={playing ? 'Pause interactions (Esc)' : 'Play — run animations and interactions'}
+        aria-pressed={playing}
+        className={cn(playing && 'text-accent')}
+        onClick={() => setPlaying(!playing)}
+      >
+        {playing ? <Pause size={16} /> : <Play size={16} />}
+      </IconButton>
+      <IconButton label="Stop and reset" onClick={() => editorRuntime.resetPlayback()}>
+        <Square size={14} />
       </IconButton>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={addMenuItems()} onClose={() => setMenu(null)} label="Add object" />}
     </div>

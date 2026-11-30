@@ -218,3 +218,37 @@ describe('node editor workspace (rendered)', () => {
     expect(screen.getByTestId('graph-debug-bar')).toHaveTextContent('1 nodes');
   });
 });
+
+describe('interaction templates dialog', () => {
+  it('inserts the click-rotate template for the selected object as one undo step', async () => {
+    const user = userEvent.setup();
+    act(() => useSessionStore.getState().select({ kind: 'object', id: 'cube' }));
+    render(<NodeEditorWorkspace />);
+    await user.click(screen.getByRole('button', { name: /Interactions/ }));
+    const dialog = screen.getByTestId('templates-dialog');
+    await user.click(within(dialog).getByRole('option', { name: /Click → random smooth rotation/ }));
+    expect((within(dialog).getByLabelText('Template target') as HTMLSelectElement).value).toBe('cube');
+    await user.click(within(dialog).getByRole('button', { name: 'Insert' }));
+    expect(graph().nodes.map((n) => n.type)).toEqual([
+      'input.objectPointer',
+      'logic.trigger',
+      'logic.random',
+      'logic.smooth',
+      'output.setProperty',
+    ]);
+    expect(graph().edges).toHaveLength(4);
+    expect(useSessionStore.getState().selection?.kind).toBe('node');
+    act(() => docs().undo());
+    expect(graph().nodes).toHaveLength(0);
+  });
+
+  it('explains when no valid target exists', async () => {
+    const user = userEvent.setup();
+    render(<NodeEditorWorkspace />);
+    await user.click(screen.getByRole('button', { name: /Interactions/ }));
+    const dialog = screen.getByTestId('templates-dialog');
+    await user.click(within(dialog).getByRole('option', { name: /Scroll → camera dolly/ }));
+    expect(within(dialog).getByText(/Add a camera/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Insert' })).toBeDisabled();
+  });
+});

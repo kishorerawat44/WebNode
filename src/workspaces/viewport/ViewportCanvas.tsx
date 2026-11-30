@@ -154,7 +154,7 @@ function SceneContent({ graph }: { graph: SceneGraph }) {
       ) : (
         <PerspectiveCamera makeDefault position={PRESETS[preset]} fov={50} near={0.05} far={500} />
       )}
-      <OrbitControls ref={orbit} makeDefault enabled={!throughCamera} enableDamping={false} />
+      <OrbitControls ref={orbit} makeDefault enabled={!throughCamera} enableZoom={!playing} enableDamping={false} />
       <primitive
         object={graph.root}
         onClick={onClick}

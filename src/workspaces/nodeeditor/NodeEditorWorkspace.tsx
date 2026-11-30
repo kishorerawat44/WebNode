@@ -34,6 +34,7 @@ import {
   Pause,
   PanelLeft,
   Play,
+  Sparkles,
   Square,
   Workflow,
 } from 'lucide-react';
@@ -67,6 +68,7 @@ import {
 import { CommentNodeView, type CommentFlowNode } from './CommentNodeView';
 import { GraphNodeView, type GraphFlowNode } from './GraphNodeView';
 import { NodePalette } from './NodePalette';
+import { TemplatesDialog } from './TemplatesDialog';
 import { formatMs } from './format';
 import { useNodeEditorView } from './viewStore';
 
@@ -215,6 +217,7 @@ function NodeEditorCanvas() {
     if (c.sourceHandle && c.targetHandle) connect(c.source, c.sourceHandle, c.target, c.targetHandle);
   }, []);
 
+  const [templateAt, setTemplateAt] = useState<Vec2 | null>(null);
   const centerFlow = useCallback((): Vec2 => {
     const rect = wrapper.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
@@ -303,6 +306,13 @@ function NodeEditorCanvas() {
         <IconButton label="Add comment" onClick={() => addComment(centerFlow())}>
           <MessageSquarePlus size={16} />
         </IconButton>
+        <button
+          type="button"
+          className="ml-1 inline-flex items-center gap-1 rounded-control bg-accent-soft px-2 py-1 text-xs font-medium text-accent hover:bg-accent/20"
+          onClick={() => setTemplateAt(centerFlow())}
+        >
+          <Sparkles size={13} /> Interactions
+        </button>
         <div className="mx-1 h-5 border-l border-border-base" />
         <IconButton label={playing ? 'Pause' : 'Play (run the graph)'} onClick={() => setPlaying(!playing)}>
           {playing ? <Pause size={16} /> : <Play size={16} />}
@@ -322,6 +332,7 @@ function NodeEditorCanvas() {
         </IconButton>
       </div>
 
+      {templateAt && <TemplatesDialog origin={templateAt} onClose={() => setTemplateAt(null)} />}
       <div className="flex min-h-0 flex-1">
         {view.paletteOpen && (
           <aside className="w-56 shrink-0 border-r border-border-base bg-panel" aria-label="Node palette">

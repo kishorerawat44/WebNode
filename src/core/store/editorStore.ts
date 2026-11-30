@@ -54,6 +54,8 @@ interface EditorStoreState {
   time: number;
   playing: boolean;
   speed: number;
+  /** Simulated page scroll (0..1) while playing in the editor. */
+  scrollProgress: number;
 
   panels: PanelSizes;
   bottomOpen: boolean;
@@ -91,6 +93,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   time: 0,
   playing: false,
   speed: 1,
+  scrollProgress: 0,
 
   panels: loadPanelSizes(),
   bottomOpen: true,
@@ -136,6 +139,7 @@ export function resetEditorStoreForTests(): void {
     time: 0,
     playing: false,
     speed: 1,
+  scrollProgress: 0,
     bottomOpen: true,
     paletteOpen: false,
   });

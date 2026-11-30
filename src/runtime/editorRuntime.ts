@@ -69,6 +69,22 @@ class EditorRuntime {
     this.clicks.push(button);
   }
 
+  /** Page pointer press/release while playing; a release counts as a click. */
+  pointerDown(button: PointerButton): void {
+    this.down = { ...this.down, [button]: true };
+  }
+
+  pointerUp(button: PointerButton): void {
+    if (this.down[button]) this.clicks.push(button);
+    this.down = { ...this.down, [button]: false };
+  }
+
+  /** Simulated page scroll in the editor (0..1); Preview uses real scrolling. */
+  setScrollProgress(progress: number): void {
+    this.scrollProgress = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
+    useEditorStore.setState({ scrollProgress: this.scrollProgress });
+  }
+
   clickObject(id: string): void {
     this.objectClicks.push(id);
   }
@@ -161,6 +177,9 @@ class EditorRuntime {
   /** Stop button: pause, rewind and reset node state. */
   resetPlayback(): void {
     useEditorStore.getState().stop();
+    this.setScrollProgress(0);
+    this.keysDown.clear();
+    this.down = { primary: false, secondary: false, middle: false };
     this.runtime?.reset();
     this.dirty = true;
   }
