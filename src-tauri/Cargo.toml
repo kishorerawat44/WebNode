@@ -15,7 +15,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2.13.0", features = [] }
-tauri-plugin-fs = "2.7.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 # Native file dialogs. rfd 0.18 pairs with Tauri 2.13's gtk-sys 0.19 stack
 # (the official dialog plugin 2.8.x still pins rfd 0.17 / gtk-sys 0.18 and
 # does not resolve against Tauri 2.13 — see PHASE3_MILESTONE_31_PLAN.md).

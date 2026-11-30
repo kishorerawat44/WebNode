@@ -1,170 +1,158 @@
 /**
- * TauriFsBackend — production desktop persistence.
+ * TauriBackend — production desktop persistence.
  *
- * Real filesystem I/O via @tauri-apps/plugin-fs and native file dialogs
- * via the app's own rfd-based commands (`open_dialog` / `save_dialog`,
- * see src-tauri/src/lib.rs — the official dialog plugin does not yet
- * resolve against Tauri 2.13's gtk-sys 0.19 stack). Projects are single
- * versioned JSON files (TD-014a). A small JSON index in the app data
- * directory lets the Dashboard list created projects; deleting a project
- * removes both the file and its index entry.
+ * All filesystem work happens in the Rust core (src-tauri/src/projects.rs);
+ * this module is a thin typed wrapper over its commands. The web layer has
+ * no general filesystem permission at all (no fs plugin, no fs scope):
  *
- * NOTE (Phase 3.1): the fs capability grants a broad scope because users
- * choose arbitrary project folders via native dialogs. The scope is
- * intentionally tightened per-feature in later phases (Phase 9+).
+ *  - Paths are produced only by native dialogs (Rust/rfd) or read from the
+ *    app-owned recent-projects index, which itself only ever records paths
+ *    the user picked in a dialog.
+ *  - Rust refuses to read/write any path that is not in that authorized set
+ *    (PersistenceError 'forbidden'), validates that it is an absolute
+ *    `*.json` file path, and joins/resolves paths with `PathBuf`.
+ *  - Writes are atomic (temp file + rename) so a crash never truncates a
+ *    project file.
+ *
+ * See docs/TECHNICAL_DECISIONS.md TD-018 for the security boundary.
  */
 import { invoke } from '@tauri-apps/api/core';
-import {
-  exists,
-  mkdir,
-  readTextFile,
-  remove,
-  writeTextFile,
-} from '@tauri-apps/plugin-fs';
-import { appDataDir } from '@tauri-apps/api/path';
-import {
-  PROJECT_FILE_EXTENSION,
-  type ProjectDocument,
-} from '../document/types';
+import type { ProjectDocument } from '../document/types';
 import { deserializeDocument, serializeDocument } from '../document/serialize';
-import { createId } from '../document/ids';
+import { PersistenceError, toPersistenceError } from './errors';
+import { projectNameFromPath, suggestedFileName } from './paths';
 import type { ProjectRef, ProjectSummary, StorageBackend } from './types';
 
-interface IndexEntry {
+/** Recent-project entry as stored by the Rust index (camelCase over IPC). */
+export interface RecentProjectEntry {
   id: string;
   name: string;
   path: string;
   modified: number;
 }
 
-const INDEX_DIR_NAME = 'nodeweb';
-const INDEX_FILE = 'nodeweb-project-index.json';
+/** Rust command names (single source for tests and implementation). */
+export const COMMANDS = {
+  pickOpen: 'pick_open_project',
+  pickSave: 'pick_save_project',
+  read: 'read_project_file',
+  write: 'write_project_file',
+  listRecent: 'list_recent_projects',
+  recordRecent: 'record_recent_project',
+  forgetRecent: 'forget_recent_project',
+} as const;
 
-/** Sanitize a project name for use as a file name. */
-function toFileName(name: string): string {
-  const base = name
-    .trim()
-    .replace(/[^a-zA-Z0-9一-鿿_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return (base || 'untitled').slice(0, 80);
-}
-
-async function nodewebDir(): Promise<string> {
-  const appData = await appDataDir();
-  return `${appData}${INDEX_DIR_NAME}`;
-}
-
-async function indexPath(): Promise<string> {
-  return `${await nodewebDir()}/${INDEX_FILE}`;
-}
-
-async function readIndex(): Promise<IndexEntry[]> {
+async function call<T>(command: string, args: Record<string, unknown> | undefined, path?: string): Promise<T> {
   try {
-    if (!(await exists(await indexPath()))) return [];
-    const raw = await readTextFile(await indexPath());
-    const parsed = JSON.parse(raw) as IndexEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw toPersistenceError(error, path);
   }
 }
 
-async function writeIndex(entries: IndexEntry[]): Promise<void> {
-  const dir = await nodewebDir();
-  await mkdir(dir, { recursive: true });
-  await writeTextFile(await indexPath(), JSON.stringify(entries, null, 2));
+function refFromPath(path: string): ProjectRef {
+  return { id: path, name: projectNameFromPath(path), path };
 }
 
-/** Concrete type: the storage interface plus the internal index helper. */
-interface TauriBackend extends StorageBackend {
-  pickProjectFile(): Promise<ProjectRef | null>;
-  pickSavePath(suggestedName: string): Promise<ProjectRef | null>;
-  touchIndex(ref: ProjectRef, doc: ProjectDocument): Promise<void>;
+function requirePath(ref: ProjectRef): string {
+  if (!ref.path) {
+    throw new PersistenceError('invalid_path', `Project “${ref.name}” has no file location.`);
+  }
+  return ref.path;
 }
 
-const tauriBackendImpl: TauriBackend = {
+function parseDocument(json: string, path: string): ProjectDocument {
+  try {
+    return deserializeDocument(json);
+  } catch (error) {
+    throw new PersistenceError(
+      'invalid_document',
+      `“${projectNameFromPath(path)}” is not a valid NODEWEB project: ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
+}
+
+async function record(path: string, doc: ProjectDocument): Promise<void> {
+  const entry: RecentProjectEntry = {
+    id: path,
+    name: doc.meta.name,
+    path,
+    modified: doc.meta.updatedAt,
+  };
+  await call<void>(COMMANDS.recordRecent, { entry }, path);
+}
+
+export const tauriBackend: StorageBackend = {
   kind: 'tauri',
+  removal: 'forget',
 
   async listProjects(): Promise<ProjectSummary[]> {
-    const entries = await readIndex();
+    const entries = await call<RecentProjectEntry[]>(COMMANDS.listRecent, undefined);
     const summaries: ProjectSummary[] = [];
     for (const entry of entries) {
-      let counts = { scenes: 0, sections: 0, nodes: 0 };
       try {
-        const doc = deserializeDocument(await readTextFile(entry.path));
-        counts = {
-          scenes: doc.scene.objects.length,
-          sections: doc.website.sections.length,
-          nodes: doc.nodeGraph.nodes.length,
-        };
-      } catch {
-        // A missing/corrupt file keeps its summary row so the user can
-        // see and remove it; counts fall back to zero.
+        const doc = parseDocument(await call<string>(COMMANDS.read, { path: entry.path }, entry.path), entry.path);
+        summaries.push({
+          id: entry.path,
+          name: doc.meta.name,
+          path: entry.path,
+          modified: entry.modified,
+          counts: {
+            objects: doc.scene.objects.length,
+            sections: doc.website.sections.length,
+            nodes: doc.nodeGraph.nodes.length,
+          },
+        });
+      } catch (error) {
+        // Keep the row so the user can see the problem and remove it.
+        summaries.push({
+          id: entry.path,
+          name: entry.name,
+          path: entry.path,
+          modified: entry.modified,
+          counts: null,
+          unavailableReason: toPersistenceError(error, entry.path).message,
+        });
       }
-      summaries.push({ id: entry.id, name: entry.name, path: entry.path, modified: entry.modified, counts });
     }
     return summaries.sort((a, b) => b.modified - a.modified);
   },
 
-  async createProject(name: string, doc: ProjectDocument): Promise<ProjectRef> {
-    // Native save dialog: the user chooses where the project file lives.
-    const chosen = await this.pickSavePath(`${toFileName(name)}.${PROJECT_FILE_EXTENSION}`);
-    if (!chosen) {
-      throw new Error('Project creation cancelled');
-    }
-    await this.saveProject(chosen, doc);
-    return chosen;
+  async createProject(name: string, doc: ProjectDocument): Promise<ProjectRef | null> {
+    const ref = await this.pickSavePath(name);
+    if (!ref) return null;
+    await this.saveProject(ref, doc);
+    return ref;
   },
 
   async openProject(ref: ProjectRef): Promise<ProjectDocument> {
-    const raw = await readTextFile(ref.path ?? '');
-    return deserializeDocument(raw);
+    const path = requirePath(ref);
+    const doc = parseDocument(await call<string>(COMMANDS.read, { path }, path), path);
+    await record(path, doc);
+    return doc;
   },
 
   async saveProject(ref: ProjectRef, doc: ProjectDocument): Promise<void> {
-    if (!ref.path) throw new Error('Cannot save: project has no file path');
-    await writeTextFile(ref.path, serializeDocument(doc));
-    await this.touchIndex(ref, doc);
+    const path = requirePath(ref);
+    await call<void>(COMMANDS.write, { path, contents: serializeDocument(doc) }, path);
+    await record(path, doc);
   },
 
-  async deleteProject(ref: ProjectRef): Promise<void> {
-    if (ref.path) {
-      await remove(ref.path);
-    }
-    const entries = await readIndex();
-    await writeIndex(entries.filter((entry) => entry.id !== ref.id && entry.path !== ref.path));
+  async removeProject(ref: ProjectRef): Promise<void> {
+    // Desktop projects are user files: forget them, never delete from disk.
+    await call<void>(COMMANDS.forgetRecent, { path: requirePath(ref) }, ref.path);
   },
 
   async pickProjectFile(): Promise<ProjectRef | null> {
-    const path = await invoke<string | null>('open_dialog', {
-      filters: [{ name: 'NODEWEB Project', extensions: ['json'] }],
+    const path = await call<string | null>(COMMANDS.pickOpen, undefined);
+    return path ? refFromPath(path) : null;
+  },
+
+  async pickSavePath(projectName: string): Promise<ProjectRef | null> {
+    const path = await call<string | null>(COMMANDS.pickSave, {
+      suggestedName: suggestedFileName(projectName),
     });
-    if (!path) return null;
-    return { id: createId('proj'), name: path.split('/').pop() ?? path, path };
-  },
-
-  async pickSavePath(suggestedName: string): Promise<ProjectRef | null> {
-    const path = await invoke<string | null>('save_dialog', { suggestedName });
-    if (!path) return null;
-    return { id: createId('proj'), name: path.split('/').pop() ?? path, path };
-  },
-
-  async touchIndex(ref: ProjectRef, doc: ProjectDocument): Promise<void> {
-    const entries = await readIndex();
-    const existing = entries.findIndex((entry) => entry.id === ref.id || entry.path === ref.path);
-    const entry: IndexEntry = {
-      id: ref.id,
-      name: doc.meta.name,
-      path: ref.path ?? '',
-      modified: doc.meta.updatedAt,
-    };
-    if (existing >= 0) {
-      entries[existing] = entry;
-    } else {
-      entries.push(entry);
-    }
-    await writeIndex(entries);
+    return path ? refFromPath(path) : null;
   },
 };
-
-export const tauriBackend: StorageBackend = tauriBackendImpl;

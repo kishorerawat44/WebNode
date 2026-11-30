@@ -1,25 +1,30 @@
 /**
- * BrowserBackend — dev/test persistence.
+ * BrowserBackend — dev/test persistence (vite dev/preview, Playwright).
  *
- * Stores projects in IndexedDB (real, persistent storage in a browser).
- * When IndexedDB is unavailable (e.g. jsdom component tests), it
- * transparently degrades to an in-memory store with the same semantics,
- * so the same UI and store logic can be tested without faking behavior.
+ * Stores projects in IndexedDB. One database connection is opened lazily
+ * and reused for the lifetime of the page (previously every call opened a
+ * new, never-closed connection — Milestone 3.1R audit finding I). Writes
+ * resolve only when their transaction commits, so a resolved save is
+ * durable. If another tab upgrades the schema, the connection is closed
+ * and transparently reopened on next use.
  *
- * The TauriFsBackend remains the production desktop path; this backend
- * exists so the app and its tests run identically outside the desktop
- * shell during development.
+ * Only where IndexedDB does not exist at all (jsdom component tests) does
+ * the backend use an in-memory store with identical semantics. In a real
+ * browser, an IndexedDB failure is reported as a PersistenceError rather
+ * than silently degrading to memory (which would lose the user's work).
+ *
+ * "Open…" imports a user-chosen `.nodeweb.json` file (validated before it
+ * is stored); "Save As…" creates a new stored entry under a new name.
  */
-import {
-  PROJECT_FILE_EXTENSION,
-  type ProjectDocument,
-} from '../document/types';
+import type { ProjectDocument } from '../document/types';
 import { deserializeDocument, serializeDocument } from '../document/serialize';
 import { createId } from '../document/ids';
+import { PersistenceError, toPersistenceError } from './errors';
+import { PROJECT_FILE_SUFFIX } from './paths';
 import type { ProjectRef, ProjectSummary, StorageBackend } from './types';
 
-const DB_NAME = 'nodeweb';
-const STORE = 'projects';
+export const DB_NAME = 'nodeweb';
+export const STORE = 'projects';
 const DB_VERSION = 1;
 
 interface StoredProject {
@@ -28,142 +33,271 @@ interface StoredProject {
   json: string;
 }
 
-/** In-memory fallback used when IndexedDB is unavailable. */
-class MemoryStore {
+interface ProjectStore {
+  list(): Promise<StoredProject[]>;
+  get(id: string): Promise<StoredProject | undefined>;
+  put(entry: StoredProject): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+/** In-memory store used only when IndexedDB does not exist (jsdom). */
+class MemoryStore implements ProjectStore {
   private map = new Map<string, StoredProject>();
 
-  async list(): Promise<StoredProject[]> {
+  async list() {
     return [...this.map.values()];
   }
-  async get(id: string): Promise<StoredProject | undefined> {
+  async get(id: string) {
     return this.map.get(id);
   }
-  async put(entry: StoredProject): Promise<void> {
+  async put(entry: StoredProject) {
     this.map.set(entry.ref.id, entry);
   }
-  async delete(id: string): Promise<void> {
+  async delete(id: string) {
     this.map.delete(id);
   }
 }
 
-class IndexedDbStore {
-  constructor(private db: IDBDatabase) {}
+function storageError(error: unknown): PersistenceError {
+  const name = (error as DOMException | null)?.name;
+  const message = (error as Error | null)?.message ?? 'Unknown storage error';
+  if (name === 'QuotaExceededError') {
+    return new PersistenceError('storage_unavailable', 'Browser storage is full. Free up space and try again.', {
+      cause: error,
+    });
+  }
+  return new PersistenceError('storage_unavailable', `Browser storage failed: ${message}`, { cause: error });
+}
 
-  private tx(mode: IDBTransactionMode): IDBObjectStore {
-    return this.db.transaction(STORE, mode).objectStore(STORE);
+/** IndexedDB store sharing one lazily-opened connection. */
+class IndexedDbStore implements ProjectStore {
+  private connection: Promise<IDBDatabase> | null = null;
+
+  constructor(private factory: IDBFactory) {}
+
+  private open(): Promise<IDBDatabase> {
+    if (!this.connection) {
+      this.connection = new Promise<IDBDatabase>((resolve, reject) => {
+        const req = this.factory.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(STORE)) {
+            req.result.createObjectStore(STORE);
+          }
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          // Another tab upgrading the schema: release our connection so it
+          // can proceed; the next operation reopens.
+          db.onversionchange = () => {
+            db.close();
+            this.connection = null;
+          };
+          db.onclose = () => {
+            this.connection = null;
+          };
+          resolve(db);
+        };
+        req.onerror = () => reject(storageError(req.error));
+        req.onblocked = () =>
+          reject(new PersistenceError('storage_unavailable', 'Project storage is blocked by another NODEWEB tab.'));
+      }).catch((error: unknown) => {
+        this.connection = null; // allow a retry
+        throw error;
+      });
+    }
+    return this.connection;
   }
 
-  list(): Promise<StoredProject[]> {
-    return new Promise((resolve, reject) => {
-      const req = this.tx('readonly').getAll();
-      req.onsuccess = () => resolve(req.result as StoredProject[]);
-      req.onerror = () => reject(req.error);
+  private async run<T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const db = await this.open();
+    return new Promise<T>((resolve, reject) => {
+      let tx: IDBTransaction;
+      try {
+        tx = db.transaction(STORE, mode);
+      } catch (error) {
+        reject(storageError(error));
+        return;
+      }
+      const req = body(tx.objectStore(STORE));
+      // Resolve on commit (durable), not on request success.
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(storageError(tx.error ?? req.error));
+      tx.onabort = () => reject(storageError(tx.error ?? req.error));
     });
   }
 
-  get(id: string): Promise<StoredProject | undefined> {
-    return new Promise((resolve, reject) => {
-      const req = this.tx('readonly').get(id);
-      req.onsuccess = () => resolve(req.result as StoredProject | undefined);
-      req.onerror = () => reject(req.error);
-    });
+  list() {
+    return this.run('readonly', (s) => s.getAll() as IDBRequest<StoredProject[]>);
   }
-
-  put(entry: StoredProject): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const req = this.tx('readwrite').put(entry, entry.ref.id);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+  get(id: string) {
+    return this.run('readonly', (s) => s.get(id) as IDBRequest<StoredProject | undefined>);
   }
-
-  delete(id: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const req = this.tx('readwrite').delete(id);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+  async put(entry: StoredProject) {
+    await this.run('readwrite', (s) => s.put(entry, entry.ref.id));
+  }
+  async delete(id: string) {
+    await this.run('readwrite', (s) => s.delete(id));
   }
 }
 
-async function openDatabase(): Promise<IndexedDbStore | null> {
-  if (typeof indexedDB === 'undefined') return null;
+let activeStore: ProjectStore | null = null;
+
+function store(): ProjectStore {
+  if (!activeStore) {
+    activeStore =
+      typeof indexedDB === 'undefined' || indexedDB === null ? new MemoryStore() : new IndexedDbStore(indexedDB);
+  }
+  return activeStore;
+}
+
+/** Test hook: reset the store (fresh memory store / connection). */
+export function resetBrowserStoreForTests(): void {
+  activeStore = null;
+}
+
+/** Test hook: store raw text as if storage had been modified externally. */
+export async function putRawEntryForTests(ref: ProjectRef, json: string): Promise<void> {
+  await store().put({ ref, json });
+}
+
+/**
+ * Ask the user for a project file with a temporary `<input type="file">`.
+ * Resolves with the chosen File, or null when the picker is cancelled.
+ */
+function chooseFile(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = `${PROJECT_FILE_SUFFIX},.json,application/json`;
+    input.style.display = 'none';
+    input.dataset.testid = 'project-file-input';
+    let settled = false;
+    const finish = (file: File | null) => {
+      if (settled) return;
+      settled = true;
+      input.remove();
+      resolve(file);
+    };
+    input.addEventListener('change', () => finish(input.files?.[0] ?? null));
+    input.addEventListener('cancel', () => finish(null));
+    // Fallback for engines without the input `cancel` event: when the window
+    // regains focus and no file arrived shortly after, treat it as cancel so
+    // a dismissed picker can never leave the app waiting forever.
+    const onFocus = () => {
+      window.setTimeout(() => {
+        if (!input.files?.length) finish(null);
+      }, 2000);
+    };
+    window.addEventListener('focus', onFocus, { once: true });
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+async function readFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}
+
+function parseStored(json: string, name: string): ProjectDocument {
   try {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const database = req.result;
-        if (!database.objectStoreNames.contains(STORE)) {
-          database.createObjectStore(STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+    return deserializeDocument(json);
+  } catch (error) {
+    throw new PersistenceError('invalid_document', `“${name}” is not a valid NODEWEB project: ${(error as Error).message}`, {
+      cause: error,
     });
-    return new IndexedDbStore(db);
-  } catch {
-    return null;
   }
 }
+
+/** Maximum accepted import size (matches the desktop limit). */
+export const MAX_PROJECT_BYTES = 64 * 1024 * 1024;
 
 export const browserBackend: StorageBackend = {
   kind: 'browser',
+  removal: 'delete',
+
+  storageNotice(): string | null {
+    return store() instanceof MemoryStore
+      ? 'Browser storage (IndexedDB) is unavailable — projects are kept only until this tab is closed.'
+      : null;
+  },
 
   async listProjects(): Promise<ProjectSummary[]> {
-    const store = await openDatabase() ?? fallback;
-    const entries = await store.list();
+    const entries = await store().list();
     return entries
-      .map((entry) => {
-        let counts = { scenes: 0, sections: 0, nodes: 0 };
+      .map((entry): ProjectSummary => {
         try {
           const doc = deserializeDocument(entry.json);
-          counts = {
-            scenes: doc.scene.objects.length,
-            sections: doc.website.sections.length,
-            nodes: doc.nodeGraph.nodes.length,
+          return {
+            id: entry.ref.id,
+            name: doc.meta.name,
+            modified: doc.meta.updatedAt,
+            counts: {
+              objects: doc.scene.objects.length,
+              sections: doc.website.sections.length,
+              nodes: doc.nodeGraph.nodes.length,
+            },
           };
-        } catch {
-          // Corrupt entries keep their row; counts fall back to zero.
+        } catch (error) {
+          return {
+            id: entry.ref.id,
+            name: entry.ref.name,
+            modified: 0,
+            counts: null,
+            unavailableReason: `Stored project is damaged: ${(error as Error).message}`,
+          };
         }
-        return {
-          id: entry.ref.id,
-          name: entry.ref.name,
-          path: entry.ref.path,
-          modified: JSON.parse(entry.json).meta?.updatedAt ?? 0,
-          counts,
-        };
       })
       .sort((a, b) => b.modified - a.modified);
   },
 
-  async createProject(name: string, doc: ProjectDocument): Promise<ProjectRef> {
+  async createProject(name: string, doc: ProjectDocument): Promise<ProjectRef | null> {
     const ref: ProjectRef = { id: createId('proj'), name: name.trim() || doc.meta.name };
     await this.saveProject(ref, doc);
     return ref;
   },
 
   async openProject(ref: ProjectRef): Promise<ProjectDocument> {
-    const store = await openDatabase() ?? fallback;
-    const entry = await store.get(ref.id);
-    if (!entry) throw new Error(`Project "${ref.name}" was not found`);
-    return deserializeDocument(entry.json);
+    const entry = await store().get(ref.id);
+    if (!entry) {
+      throw new PersistenceError('not_found', `Project “${ref.name}” was not found in browser storage.`);
+    }
+    return parseStored(entry.json, ref.name);
   },
 
   async saveProject(ref: ProjectRef, doc: ProjectDocument): Promise<void> {
-    const store = await openDatabase() ?? fallback;
-    await store.put({ ref, json: serializeDocument(doc) });
+    try {
+      await store().put({ ref: { id: ref.id, name: doc.meta.name }, json: serializeDocument(doc) });
+    } catch (error) {
+      throw toPersistenceError(error);
+    }
   },
 
-  async deleteProject(ref: ProjectRef): Promise<void> {
-    const store = await openDatabase() ?? fallback;
-    await store.delete(ref.id);
+  async removeProject(ref: ProjectRef): Promise<void> {
+    await store().delete(ref.id);
   },
 
-  // Native pickers do not exist in the browser; the UI lists stored
-  // projects / derives references from names instead.
+  async pickProjectFile(): Promise<ProjectRef | null> {
+    const file = await chooseFile();
+    if (!file) return null;
+    if (file.size > MAX_PROJECT_BYTES) {
+      throw new PersistenceError('too_large', `“${file.name}” is larger than the 64 MB project limit.`);
+    }
+    // Validate before storing: corrupt files never enter storage.
+    const doc = parseStored(await readFileText(file), file.name);
+    const ref: ProjectRef = { id: createId('proj'), name: doc.meta.name };
+    await this.saveProject(ref, doc);
+    return ref;
+  },
+
+  async pickSavePath(projectName: string): Promise<ProjectRef | null> {
+    const name = projectName.trim();
+    if (!name) return null;
+    return { id: createId('proj'), name };
+  },
 };
-
-const fallback = new MemoryStore();
-
-/** Extension used for browser-created project references (documentation). */
-export const BROWSER_PROJECT_EXTENSION = PROJECT_FILE_EXTENSION;
