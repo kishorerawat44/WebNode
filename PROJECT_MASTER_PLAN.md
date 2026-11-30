@@ -2,7 +2,7 @@
 
 **NodeWeb** — professional visual software for creating interactive, cinematic, 3D websites without writing code.
 
-**Status (2026-11-30):** Phase 1 research/architecture is **approved and closed**. Phase 2 UI/UX design is **approved and closed**. **Phase 3 is authorized.** Milestone 3.1 (Application Foundation & Shell) was delivered, but the 2026-11-30 full-project audit found functional defects and verification claims that were not true (e.g. a Tauri `cargo build` that was never run). **Milestone 3.1R (Foundation Remediation) fixes those defects** and is implemented and awaiting user review; its Rust/Tauri side still requires verification on Windows. Phase 3 closes with 3.1R. **Phase 4 has not started.** There is no "Phase 3.2".
+**Status (2026-11-30):** Phase 1 research/architecture is **approved and closed**. Phase 2 UI/UX design is **approved and closed**, and amended by the Phase 4.1 decisions. **Phase 3:** Milestone 3.1 (Application Foundation & Shell) was delivered. The 2026-11-30 audit found functional defects and verification claims that were not true (e.g. a Tauri `cargo build` that was never run). **Milestone 3.1R (Foundation Remediation)** fixed those defects and was merged (PR #3); its Rust/Tauri side still requires native Windows verification. **Phase 4:** Milestone 4.1 (Editor Workspace Architecture & UI Planning) is **approved**; implementation has **not started** and is blocked until the 3.1R Windows verification passes (gate D7). There is no "Phase 3.2".
 
 **Document map:**
 
@@ -99,6 +99,8 @@ Visual website construction from components:
 | 8 | **Preview Mode** | Real-time full-site preview (the IR runtime). |
 | 9 | **Website Export System** | Export configuration, validation report, output. |
 
+> **Phase 4.1 (approved 2026-11-30):** these nine workspaces remain the product's functional areas, but in the UI they are arranged as one **Editor** screen (Canvas and 3D as viewport modes; Node Editor, Timeline, Assets and Validation as panels; Properties as the Inspector; Hierarchy panel added), plus the Home (Dashboard), Preview and Export screens. Five workspace presets arrange the panels. See `docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md` and `docs/UI_UX_DESIGN.md` §4.0.
+
 ## 5. Target Users
 
 3D artists, motion designers, visual designers, animators, and creative professionals who want advanced interactive websites without becoming developers.
@@ -176,8 +178,8 @@ Full detail (subphases, dependencies, completion criteria): `docs/ROADMAP.md`.
 |---|---|---|
 | 1 | Project research and architecture | Architecture doc, IR spec, document model schema |
 | 2 | Complete UI/UX design | Wireframes, flows, design system |
-| 3 | Application foundation | Runnable Tauri app, document model, project persistence — Milestone 3.1 delivered; **Milestone 3.1R remediation implemented, awaiting review (2026-11-30)** |
-| 4 | Workspace and panel system | Docking panels, shared selection model |
+| 3 | Application foundation | Runnable Tauri app, document model, project persistence — Milestone 3.1 delivered; **Milestone 3.1R merged (PR #3) — native Windows verification pending** |
+| 4 | Workspace and panel system | Single Editor workspace: docking panels, presets, layout persistence, hierarchy, inspector, shared selection, document model v2 — **Milestone 4.1 architecture APPROVED (2026-11-30); implementation blocked by gate D7** |
 | 5 | Node editor | Working visual node editor on @xyflow/react |
 | 6 | Node graph data system | Typed serializable graph model + validation |
 | 7 | Node execution engine | Per-frame incremental graph evaluation + tests |
@@ -236,4 +238,4 @@ No phase is started or skipped without this gate. **Never move to a new phase wi
 
 ## 16. Approval Process
 
-Before implementation begins, the user approves the technology stack, MVP scope, phase-gate process, and desktop-first (Tauri) direction. **Phase 1 is approved and closed; Phase 2 design is approved and closed; Phase 3 is authorized. Milestones 3.1 and 3.1R are implemented; 3.1R awaits user review and Windows native verification before Phase 4 may begin.**
+Before implementation begins, the user approves the technology stack, MVP scope, phase-gate process, and desktop-first (Tauri) direction. **Phase 1 is approved and closed; Phase 2 design is approved and closed; Phase 3 is authorized. Milestones 3.1 and 3.1R are implemented (3.1R merged); Phase 4.1 planning is approved; Phase 4 implementation begins only after the 3.1R Windows native verification passes and the user authorizes Milestone 4.2.**

@@ -93,6 +93,23 @@ All interactive components implement: **default · hover · active · focus (acc
 
 ## 4. Navigation Structure
 
+### 4.0 Phase 4 amendment — single Editor workspace (APPROVED 2026-11-30)
+
+> **This amendment supersedes the 8-tab workspace navigation in §4.1–§4.2 and the preset names in §4.1.1** once Phase 4 implements it. Approved by the user in Milestone 4.1 (decisions D1, D2, D3, D5, D6; TD-019 – TD-022). Full specification: `docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md`. Until the Phase 4 milestones land, the running app still shows the 3.1R shell described in §4.1.
+
+- **Screens:** Home (Project Dashboard, §5.1), **Editor**, Preview (§5.8), Export (§5.9). Home, Preview and Export stay full-window.
+- **Editor layout:**
+  - **Top application bar:** logo; File / Edit / View / Workspace menus; project name + save status; preset tabs; Undo/Redo; Preview; Export; Settings.
+  - **Left Tool Strip:** compact and context-aware. Select / Move / Rotate / Scale / Pan / Section / Add Object / Add Camera / Add Light appear only when they work (phases 8, 10, 17).
+  - **Hierarchy panel (left):** website and scene tree (Website → pages → sections → scene items) with expand/collapse, selection, visibility, lock, rename, drag reorder and context menu.
+  - **Main viewport (centre, largest):** modes **Design** (website canvas, §5.2), **3D Scene** (§5.3) and **Preview** (live page, read-only). A mode button appears only when that mode is implemented.
+  - **Inspector (right):** the Properties panel (§5.7), built from sections that apply to the selection. Only relevant sections are shown.
+  - **Bottom workspace:** resizable, collapsible tabs for **Node Editor** (§6), **Timeline** (§7), **Assets** (§5.6) and **Validation**.
+- **Workspace system:** resizable, collapsible and dockable panels (tab drag onto a 5-zone overlay); panel visibility controls (View menu); presets; save layout; restore default.
+- **Presets:** **General, Scene Design, Animation, Node Workflow, Website Design.** They replace §4.1.1's Full Studio, 3D Editing, Animation, Node Programming and Website Design respectively.
+- **State rule:** layout, selection, viewport camera, tools and expanded tree nodes are UI state, never stored in the project document or undo history. `visible` and `locked` are document data (undoable).
+- **No fake controls (D6):** panels, tools and modes for unbuilt features are not offered as working controls. Menus list them disabled, with the phase that delivers them.
+
 ### 4.1 App shell (persistent across all workspaces)
 
 ```
@@ -129,7 +146,7 @@ The workspace is a configurable panel layout. Panel layout is UI preference stat
 - Dock any panel to the left, right, top, bottom, or tab-stack it with another panel; drag tab headers to rearrange.
 - Split a dock region horizontally or vertically. Drag dividers to resize; show a minimum size and prevent panels from collapsing accidentally below it.
 - Each panel supports tabbing, collapse, maximize/restore, close (where optional), and reset-to-workspace-default.
-- **Preset layouts:**
+- **Preset layouts** *(renamed by §4.0: Scene Design ← 3D Editing, Node Workflow ← Node Programming, General ← Full Studio; Animation and Website Design unchanged)*:
   - **3D Editing:** viewport center; Outline + Properties right; Assets left/bottom.
   - **Animation:** viewport center/top; Timeline full-width bottom; Properties right.
   - **Node Programming:** Node Editor center; viewport secondary split; Properties right; Validation bottom.
@@ -143,6 +160,8 @@ The workspace is a configurable panel layout. Panel layout is UI preference stat
 > **Clarification (3.1R):** "saved per project" does **not** mean stored in the project document. Per the document rules (`ARCHITECTURE.md` §4), panel layout is UI state and is never serialized into the `.nodeweb.json` document or its undo history. Per-project layout persistence uses a separate store keyed by project id — designed in Phase 4 (TD-019). The docking engine itself is Phase 4 scope; 3.1R ships fixed dock regions only.
 
 ### 4.2 Workspace entry points
+
+> *Superseded by §4.0 when Phase 4 lands:* Dashboard → Home screen; Canvas / 3D → viewport modes; Nodes / Timeline / Assets → panels; Properties → Inspector; Preview / Export → screens (Ctrl+P / Ctrl+E unchanged).
 
 | Workspace | Entry | Default main area |
 |---|---|---|
@@ -493,7 +512,7 @@ Shortcuts are configurable in Settings; the table defines defaults. Conflicts ar
 
 | Component | Purpose | Key states |
 |---|---|---|
-| **Workspace tab** | Switch between the 9 workspaces | default, active |
+| **Workspace tab** | Switch between the 9 workspaces *(§4.0: becomes **Preset tab** — switch workspace preset)* | default, active |
 | **Toolbar button** | Context tools (left rail) | default, hover, active, disabled |
 | **Primary/secondary button** | Main actions / supporting actions | default, hover, active, disabled, error |
 | **Icon button** | Compact actions with tooltips | default, hover, active, disabled |
