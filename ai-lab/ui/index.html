@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NODEWEB AI Lab — prompt to graph</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e8ee; --dim:#9aa3b2; --ok:#3ecf8e; --err:#ff6b6b; --warn:#f5b942; --accent:#6aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  header .tag { font-size:12px; color:var(--dim); }
+  main { display:grid; grid-template-columns:minmax(320px, 420px) 1fr; gap:16px; padding:16px 20px; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:0 0 10px; }
+  textarea { width:100%; min-height:110px; resize:vertical; background:#0c0e12; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; }
+  button { background:var(--accent); color:#06101f; border:0; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .examples button { font-size:12px; padding:4px 8px; }
+  .status { margin-top:12px; padding:10px; border-radius:6px; border:1px solid var(--line); }
+  .status.ok { border-color:var(--ok); } .status.err { border-color:var(--err); } .status.busy { border-color:var(--accent); }
+  .counts { display:flex; gap:16px; margin:8px 0; color:var(--dim); flex-wrap:wrap; }
+  .counts b { color:var(--text); }
+  ul { margin:6px 0; padding-left:18px; } li { margin:3px 0; }
+  li.err { color:var(--err); } li.warn { color:var(--warn); } li .t { font-family:ui-monospace, monospace; font-size:12px; }
+  .attempts span { display:inline-block; margin-right:6px; padding:2px 6px; border-radius:4px; font-size:12px; border:1px solid var(--line); }
+  .attempts .v { border-color:var(--ok); } .attempts .x { border-color:var(--err); }
+  pre { margin:0; background:#0c0e12; border:1px solid var(--line); border-radius:6px; padding:12px; overflow:auto; max-height:70vh; font:12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .spinner { display:inline-block; width:12px; height:12px; border:2px solid var(--accent); border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .muted { color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>NODEWEB AI Lab</h1>
+  <span class="tag">Isolated prototype — prompt → validated Node Lab graph. Not connected to NODEWEB.</span>
+  <span class="tag" id="provider">Provider: …</span>
+</header>
+<main>
+  <section>
+    <h2>Prompt</h2>
+    <textarea id="prompt" maxlength="2000" placeholder="e.g. Create a subtle parallax effect that follows the mouse"></textarea>
+    <div class="row">
+      <button id="generate">Generate</button>
+      <span class="muted" id="chars"></span>
+    </div>
+    <div class="examples" id="examples"></div>
+    <div id="status" class="status muted">Enter a prompt or pick an example.</div>
+    <div id="details"></div>
+  </section>
+  <section>
+    <h2>Graph JSON</h2>
+    <div class="row" style="margin:0 0 10px">
+      <button class="secondary" id="copy" disabled>Copy JSON</button>
+      <span class="muted" id="copied"></span>
+    </div>
+    <pre id="json">—</pre>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let lastJson = '';
+
+  fetch('api/info').then((r) => r.json()).then((info) => {
+    $('provider').textContent = `Provider: ${info.provider} · ${info.catalogSize} catalog nodes`;
+    for (const ex of info.examples) {
+      const b = document.createElement('button');
+      b.className = 'secondary';
+      b.textContent = ex.title;
+      b.title = ex.prompt;
+      b.onclick = () => { $('prompt').value = ex.prompt; updateChars(); generate(); };
+      $('examples').appendChild(b);
+    }
+  }).catch(() => { $('provider').textContent = 'Provider: unavailable (server not reachable)'; });
+
+  const updateChars = () => { $('chars').textContent = `${$('prompt').value.length}/2000`; };
+  $('prompt').addEventListener('input', updateChars);
+  $('prompt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generate(); });
+  $('generate').onclick = generate;
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(lastJson); $('copied').textContent = 'Copied.'; }
+    catch { $('copied').textContent = 'Clipboard blocked — select the JSON and copy manually.'; }
+    setTimeout(() => { $('copied').textContent = ''; }, 2000);
+  };
+  updateChars();
+
+  async function generate() {
+    const prompt = $('prompt').value.trim();
+    if (!prompt) { $('prompt').focus(); return; }
+    $('generate').disabled = true;
+    $('copy').disabled = true;
+    $('status').className = 'status busy';
+    $('status').innerHTML = '<span class="spinner"></span>Generating, validating and repairing if needed…';
+    $('details').innerHTML = '';
+    $('json').textContent = '…';
+    try {
+      const res = await fetch('api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      render(data);
+    } catch (err) {
+      $('status').className = 'status err';
+      $('status').textContent = `Request failed: ${err.message}`;
+      $('json').textContent = '—';
+    } finally {
+      $('generate').disabled = false;
+    }
+  }
+
+  function render(r) {
+    const ok = !!r.graph;
+    const attempts = r.details.attempts;
+    const repairs = Math.max(0, attempts.length - 1);
+    $('status').className = `status ${ok ? 'ok' : 'err'}`;
+    $('status').innerHTML = ok
+      ? `<b>Valid graph</b> ${r.details.repaired ? `after ${repairs} repair${repairs === 1 ? '' : 's'}` : 'on the first attempt'} · ${r.ms} ms<br>${esc(r.explanation)}`
+      : `<b>No valid graph</b><br>${esc(r.explanation.split('\n')[0])}`;
+
+    const g = r.graph && r.graph.graph;
+    let html = '';
+    html += `<div class="counts"><span>Nodes <b>${g ? g.nodes.length : 0}</b></span><span>Edges <b>${g ? g.edges.length : 0}</b></span><span>Outputs <b>${r.graph ? r.graph.outputs.length : 0}</b></span><span>Plan <b>${esc(r.details.plan ? r.details.plan.title : 'none')}</b></span></div>`;
+    html += `<div class="attempts">Repair status: ${attempts.map((a) => `<span class="${a.valid ? 'v' : 'x'}">${a.kind === 'generate' ? 'generate' : 'repair ' + a.attempt}: ${a.valid ? 'valid' : a.providerError ? 'provider error' : a.errorCount + ' error' + (a.errorCount === 1 ? '' : 's')}</span>`).join('') || '<span>none</span>'}</div>`;
+    html += `<h2 style="margin-top:12px">Validation</h2>`;
+    if (r.validation.errors.length === 0 && ok) html += '<p class="muted">No errors.</p>';
+    html += `<ul>${r.validation.errors.map((e) => `<li class="err"><span class="t">${esc(e.type)}</span> ${esc(e.message)}${e.hint ? ` <span class="muted">Fix: ${esc(e.hint)}</span>` : ''}</li>`).join('')}</ul>`;
+    if (r.details.providerError) html += `<ul><li class="err">${esc(r.details.providerError)}</li></ul>`;
+    if (r.warnings.length) html += `<h2>Warnings</h2><ul>${r.warnings.map((w) => `<li class="warn">${esc(w)}</li>`).join('')}</ul>`;
+    html += `<p class="muted">Nodes sent to the AI: ${esc(r.details.relevantNodes.join(', '))}</p>`;
+    $('details').innerHTML = html;
+
+    lastJson = ok ? JSON.stringify(r.graph, null, 2) : '';
+    $('json').textContent = ok ? lastJson : '— (no valid graph; invalid graphs are never shown as a result)';
+    $('copy').disabled = !ok;
+  }
+</script>
+</body>
+</html>

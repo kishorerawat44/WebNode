@@ -36,7 +36,7 @@ for (const ex of EXAMPLES) {
     const values = r.graph.outputs.map((o) => `${o.label}=${JSON.stringify(rt.getOutput(o.nodeId, o.port))}`);
     if (r.graph.outputs.some((o) => rt.getOutput(o.nodeId, o.port) === undefined)) problems.push('output not produced');
     if (outDir) writeFileSync(join(outDir, `${ex.id}.json`), serializeEnvelope(r.graph));
-    problems.length || console.info(`✔ ${ex.id.padEnd(22)} ${r.graph.graph.nodes.length} nodes, ${r.graph.graph.edges.length} edges, ${r.details.attempts.length} attempt(s), ${Date.now() - started} ms → ${values.join(' ')}`);
+    if (!problems.length) console.info(`✔ ${ex.id.padEnd(22)} ${r.graph.graph.nodes.length} nodes, ${r.graph.graph.edges.length} edges, ${r.details.attempts.length} attempt(s), ${Date.now() - started} ms → ${values.join(' ')}`);
   }
   if (problems.length) {
     failed++;
