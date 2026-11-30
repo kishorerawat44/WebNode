@@ -24,7 +24,7 @@ export type SelectionKind =
   | 'keyframe'
   | 'asset';
 
-export type RightDockTab = 'properties' | 'outline' | 'assets' | 'ai';
+export type RightDockTab = 'properties' | 'outline' | 'assets' | 'ai' | 'chat';
 
 export interface Selection {
   kind: SelectionKind;

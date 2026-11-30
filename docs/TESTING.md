@@ -6,12 +6,14 @@
 | `pnpm typecheck` | `tsc --noEmit` for `src`, `e2e`, `build-tools` and the configs |
 | `pnpm lint` | ESLint over the repo (including the lab folders). Delete a stale `dist/` first |
 | `pnpm build` | typecheck + production Vite build (includes the export runtime bundle) |
+| `pnpm mcp:build` | Bundles the MCP server to `dist-mcp/nodeweb-mcp.mjs`. Its logic is tested in `src/agent/mcp/server.test.ts` (protocol, file store, HTTP on a real socket) |
 | `pnpm test:e2e` | Playwright against `vite preview` (`e2e/`). Needs `pnpm exec playwright install chromium` |
 | `node-lab/`, `ai-lab/` | Each lab has its own `pnpm test` (isolated packages) |
 
 ## Conventions
 
 - Tests never touch the network. AI tests use the mock provider. Persistence uses `src/test/fakeBackend.ts`. Asset bytes use the in-memory blob store.
+- Chat and MCP tests use the offline mock, scripted chat clients and a mocked `fetch` (`src/agent/*.test.ts`, `ChatPanel.test.tsx`). Reset the chat with `resetChatForTests()`.
 - Reset shared state with `resetStores()` (`src/test/resetStores.ts`), plus `resetBlobStoreForTests()` and `resetAISettingsForTests()` where relevant.
 - jsdom has no WebGL. Rendering logic is tested through `SceneGraph` and `Player` against real Three.js objects without a renderer, and the viewport's no-WebGL fallback is tested as a UI path.
 - The export runtime bundle is built for real by the `nodewebRuntime()` Vite plugin and executed in jsdom (`src/export/export.test.ts`).
@@ -32,4 +34,5 @@
 
 - **E2E:** Playwright specs exist (`e2e/`), but could not be run in the development sandbox because the browser download was blocked. They were last updated for the canvas test id and need a real run.
 - **No pixel-level rendering tests:** WebGL output is verified manually.
+- **AI servers and MCP clients:** real Ollama, LM Studio, OpenRouter and MCP clients were not exercised in the sandbox.
 - **Tauri:** the native file dialogs, downloads and CSP need verification on Windows.

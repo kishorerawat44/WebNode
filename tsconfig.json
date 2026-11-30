@@ -26,5 +26,5 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "e2e", "build-tools", "vite.config.ts", "vitest.setup.ts", "playwright.config.ts"]
+  "include": ["src", "e2e", "build-tools", "vite.config.ts", "vite.mcp.config.ts", "vitest.setup.ts", "playwright.config.ts"]
 }

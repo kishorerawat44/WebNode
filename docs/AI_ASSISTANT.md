@@ -46,11 +46,17 @@ Open them with the gear icon in the panel (`src/ai/aiSettings.ts`).
 
 ## Desktop security policy (decision)
 
-The Tauri production CSP `connect-src` allows `http://127.0.0.1:11434` and `http://localhost:11434`, which covers local Ollama only.
+The Tauri CSP `connect-src` allows local Ollama (`http://127.0.0.1:11434`, `http://localhost:11434`), LM Studio's local server (`http://127.0.0.1:1234`, `http://localhost:1234`) and `https://openrouter.ai`. The last two were added for the Chat bot (`docs/MCP_AND_CHAT.md`): they are fixed, well-known hosts.
 
-Remote OpenAI-compatible endpoints are **blocked in the desktop app** on purpose. Allowing `https:` in general would let any page script reach any host. To support them properly, route the requests through a Tauri-side command that holds the key, as recommended in `ai-lab/ARCHITECTURE.md`. That is not built yet.
+Other remote OpenAI-compatible endpoints are **blocked in the desktop app** on purpose. Allowing `https:` in general would let any page script reach any host. To support them properly, route the requests through a Tauri-side command that holds the key, as recommended in `ai-lab/ARCHITECTURE.md`. That is not built yet.
 
 In the browser build, remote endpoints work when the server allows CORS.
+
+## Settings UI and Chat
+
+The provider settings live in `src/workspaces/assistant/AISettingsSection.tsx` and are shared by the AI Assistant and the Chat panel. The section has presets (Ollama, LM Studio, OpenRouter) and *Load models from server* (`GET /models`).
+
+The **Chat** bot edits the whole project (scene, pages, timeline, node graph) through tool calling, and the same tools are exposed over **MCP**. See `docs/MCP_AND_CHAT.md`.
 
 ## Tests
 

@@ -269,7 +269,7 @@ The three layers are kept separate:
 | Module | Path |
 |---|---|
 | Shell, docks, menus, dialogs | `src/shell/`, `src/ui/` |
-| Workspaces | `src/workspaces/{dashboard,canvas,viewport,nodeeditor,timeline,assets,preview,export,assistant,outline,properties}` |
+| Workspaces | `src/workspaces/{dashboard,canvas,viewport,nodeeditor,timeline,assets,preview,export,assistant,chat,outline,properties}` |
 | Scene ops | `src/core/scene/` |
 | Animation | `src/core/animation/` |
 | Assets | `src/core/assets/`, `src/runtime/assets/` |
@@ -277,8 +277,9 @@ The three layers are kept separate:
 | Node engine | `src/engine/` (on Node Lab, `docs/NODE_SYSTEM.md` §12) |
 | Export | `src/export/`, `build-tools/runtimeBundle.ts` |
 | AI | `src/ai/` (on AI Lab, `docs/AI_ASSISTANT.md`) |
+| Agent tools, Chat, MCP server | `src/agent/` (store-free tools over the document; `src/agent/mcp/` is the Node-only MCP server bundled by `vite.mcp.config.ts`; `docs/MCP_AND_CHAT.md`) |
 | Persistence | `src/core/persistence/` (Tauri `src-tauri/src/projects.rs` / IndexedDB) |
 
 **Deviation from §2 and §5 (recorded, not hidden).** There is no IR compiler or codegen yet. Export embeds the document as JSON and ships a runtime bundle that interprets it with the same code the editor uses. Parity therefore comes from shared code. A compiled IR remains a future option (`docs/EXPORT_SYSTEM.md` §10).
 
-**Undo.** Every document change goes through `documentStore.updateDocument` (one step), or `beginEdit`/`previewEdit`/`commitEdit` for gestures (one step per drag). This covers templates and AI apply as well.
+**Undo.** Every document change goes through `documentStore.updateDocument` (one step), or `beginEdit`/`previewEdit`/`commitEdit` for gestures (one step per drag). This covers templates and AI apply as well. A Chat reply is applied with `replaceDocument` (one step).
