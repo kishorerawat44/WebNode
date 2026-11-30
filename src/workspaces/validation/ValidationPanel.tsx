@@ -7,9 +7,9 @@ import { findReferenceIssues } from '../../core/document/validate';
  * Validation panel (§6.2, §11). Runs the document reference checks on the
  * open project — graph connections to missing nodes, missing or cyclic
  * object parents, animation tracks targeting missing entities — and lists
- * every issue found. Graph type checking and cycle detection in the node
- * graph ship with the graph data system (Phase 6); the panel says so
- * rather than implying checks that do not exist.
+ * every issue found. Wire type checks, cycles and node errors are
+ * reported live in the Node Editor; publish checks in the Export
+ * workspace — the panel points there.
  */
 export function ValidationPanel() {
   const document = useDocumentStore((s) => s.document);
@@ -35,7 +35,7 @@ export function ValidationPanel() {
               No issues found — all connections, parents and animation targets resolve.
             </p>
             <p className="text-xs text-text-muted">
-              Graph type checks and cycle detection arrive with the graph data system in Phase 6.
+              Node wiring errors are shown in the Node Editor status bar, and publish checks (missing assets, empty pages) in the Export workspace.
             </p>
           </div>
         ) : (

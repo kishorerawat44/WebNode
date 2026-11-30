@@ -10,7 +10,7 @@ Branch `arena/73d2adff-webnode`. Updated 2026-11-30.
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 334/334 tests in 32 files pass.
+- `vitest run`: 336/336 tests in 33 files pass.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
 
@@ -91,7 +91,7 @@ Branch `arena/73d2adff-webnode`. Updated 2026-11-30.
 
 | Feature | Status | Files | Tests | Limitations |
 |---|---|---|---|---|
-| Preview from real data: desktop, tablet, mobile, full screen | IMPLEMENTED | `src/workspaces/preview/*`, `siteHtml.ts`, `player.ts` | `player.test.tsx`, export tests (same HTML) | The iframe player needs WebGL (not testable in jsdom). The iframe has no `sandbox` attribute |
+| Preview from real data: desktop, tablet, mobile, full screen | IMPLEMENTED | `src/workspaces/preview/*`, `siteHtml.ts`, `player.ts` | `player.test.tsx`, `PreviewWorkspace.test.tsx` (hint when the page has no 3D Scene element), export tests (same HTML) | The iframe player needs WebGL (not testable in jsdom). The iframe has no `sandbox` attribute |
 
 ## Phase I — Export
 

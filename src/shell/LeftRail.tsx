@@ -6,10 +6,8 @@ import { WORKSPACES } from '../workspaces/registry';
 
 /**
  * Left rail (§4.1) — context-sensitive tool area for the active
- * workspace, collapsible to icon-only. Phase 3.1: the rail shell is
- * real (collapse works); workspace tool buttons land with their
- * implementation phases (Phase 4+), so the context area is an honest
- * note rather than disabled fake tools.
+ * workspace, collapsible to icon-only. Each workspace's tools live in
+ * its own toolbar; the rail says so rather than showing fake tools.
  */
 export function LeftRail() {
   const collapsed = useSessionStore((s) => s.leftRailCollapsed);
@@ -40,13 +38,13 @@ export function LeftRail() {
       <div className="flex-1 p-2">
         {collapsed ? (
           entry && (
-            <span className="flex justify-center text-text-muted" title={`${label} — tools arrive later`}>
+            <span className="flex justify-center text-text-muted" title={`${label} — tools are in the workspace toolbar`}>
               <entry.icon size={16} aria-label={label} />
             </span>
           )
         ) : (
           <p className="px-1 text-xs leading-relaxed text-text-muted">
-            Context tools for the {label.toLowerCase()} arrive with its implementation phase.
+            No extra tools here yet — the {label.toLowerCase()} tools are in the toolbar at the top of the workspace.
           </p>
         )}
       </div>

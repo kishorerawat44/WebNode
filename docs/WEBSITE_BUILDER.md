@@ -20,6 +20,10 @@ Only containers (section, container, card, navigation) accept children. Moves th
 - **Responsive:** desktop is the base style. Tablet (834 px) and mobile (390 px) store **overrides only**. Properties shows where each value comes from and offers a "reset to inherited" button. The export emits real media queries.
 - **Site theme:** body background, text colour and font family. Edit it in Properties when nothing is selected.
 
+## The 3D scene on a page
+
+The 3D scene (3D workspace) appears on the website **only inside a 3D Scene element**. Add one with Canvas → Add element → 3D Scene; it is 100% wide and 480 px tall by default. It renders through the scene's active camera. Preview shows a hint, with an **Add 3D Scene to this page** button, when the project has 3D objects but the page has no 3D Scene element.
+
 ## Safety
 
 - Links go through `safeHref`, which allows http(s), mailto, tel, relative paths and anchors. Anything else becomes `#`.

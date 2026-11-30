@@ -5,7 +5,7 @@
  * 3D section (timeline autoplay, node graph, real scroll/pointer/keys).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Maximize2, Minimize2, Monitor, RotateCw, Smartphone, Tablet } from 'lucide-react';
+import { Box, Eye, Maximize2, Minimize2, Monitor, RotateCw, Smartphone, Tablet } from 'lucide-react';
 import type { BreakpointKey, ProjectDocument } from '../../core/document/types';
 import { BREAKPOINT_WIDTHS } from '../../core/document/types';
 import { useDocumentStore } from '../../core/store/documentStore';
@@ -13,6 +13,8 @@ import { useToastStore } from '../../core/store/toastStore';
 import { assetUrl, loadModelAsset, useAssetUrls } from '../../runtime/assets/assetRuntime';
 import type { Player } from '../../runtime/player/player';
 import { buildPageHtml, buildStylesheet, pageFileName, pageHasScene } from '../../export/siteHtml';
+import { addElement } from '../../website/elementOps';
+import { Button } from '../../ui/Button';
 import { IconButton } from '../../ui/IconButton';
 import { cn } from '../../ui/cn';
 import { EmptyWorkspaceScreen } from '../empty/EmptyWorkspaceScreen';
@@ -31,6 +33,35 @@ export function previewHtml(doc: ProjectDocument, pageId: string): string {
     assetHref: (id) => assetUrl(id),
     runtimeData: pageHasScene(page) ? { preview: true } : undefined,
   });
+}
+
+/**
+ * The 3D scene is only shown inside a "3D Scene" element of a page. Append
+ * one (in its own section) to the page as one undoable edit.
+ */
+export function addSceneSectionToPage(pageId: string): void {
+  useDocumentStore.getState().updateDocument((d) => {
+    const p = d.website.pages.find((x) => x.id === pageId);
+    if (!p) return;
+    const section = addElement(p, 'section', null);
+    section.name = '3D Section';
+    addElement(p, 'scene3d', section.id);
+  });
+  useToastStore.getState().push('success', 'Added a 3D Scene to this page. Edit its size and position in the Canvas workspace.');
+}
+
+function MissingSceneHint({ pageId, objects }: { pageId: string; objects: number }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text-primary" role="status" data-testid="preview-scene-hint">
+      <Box size={14} className="shrink-0 text-warning" />
+      <span className="min-w-0 flex-1">
+        Your 3D scene ({objects} object{objects === 1 ? '' : 's'}) is not on this page. The 3D scene is shown only inside a <strong>3D Scene</strong> element (Canvas → Add element → 3D Scene).
+      </span>
+      <Button variant="primary" onClick={() => addSceneSectionToPage(pageId)}>
+        Add 3D Scene to this page
+      </Button>
+    </div>
+  );
 }
 
 export function PreviewWorkspace() {
@@ -106,6 +137,8 @@ export function PreviewWorkspace() {
 
   if (!doc || !page) return <EmptyWorkspaceScreen icon={Eye} title="Live Preview" description="Open or create a project to preview its website." />;
   const empty = page.root.length === 0;
+  const sceneObjects = doc.scene.objects.filter((o) => o.kind !== 'camera' && o.kind !== 'light').length;
+  const missingScene = !pageHasScene(page) && sceneObjects > 0;
   const width = device === 'full' ? undefined : BREAKPOINT_WIDTHS[device];
 
   return (
@@ -141,6 +174,7 @@ export function PreviewWorkspace() {
           {device === 'full' ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
         </IconButton>
       </div>
+      {missingScene && <MissingSceneHint pageId={page.id} objects={sceneObjects} />}
       <div className="min-h-0 flex-1 overflow-auto bg-canvas">
         {empty ? (
           <p className="p-8 text-center text-sm text-text-muted">This page has no content yet. Add elements in the Canvas workspace.</p>
