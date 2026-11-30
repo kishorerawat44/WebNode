@@ -105,3 +105,28 @@ The report is shown to the user at export time and is part of the phase acceptan
 - The IR has a **version**; exports record the IR version they were generated with.
 - Old exports keep rendering: the exported runtime understands the IR versions it was built for, and the compiler refuses to downgrade silently — incompatible version changes are reported, never silently mis-exported.
 - Project documents carry the document-schema version; loading applies migrations (see `ARCHITECTURE.md` §4).
+
+## 10. Implementation status (Phases H and I, implemented)
+
+**Pipeline as built.** This differs from §3: there is no IR compiler yet.
+
+- **Pages:** `buildPageHtml` and `buildStylesheet` (`src/export/siteHtml.ts`) produce semantic HTML from the document. The stylesheet has the theme, per-element rules and real media queries (tablet ≤ 834 px, mobile ≤ 390 px). Text is escaped and links and media are sanitized.
+- **Runtime:** a bundled runtime `runtime.js` (`src/export/runtime/main.ts`, an IIFE including Three.js, built by `build-tools/runtimeBundle.ts`) reads the embedded document JSON. It then runs the **same** `SceneRuntime`, `SceneGraph` and `Player` code as the editor and Preview. This is parity by shared code rather than by compiled IR.
+- **Preview** (`src/workspaces/preview/`) renders the same HTML in an iframe in desktop, tablet, mobile and full-screen modes.
+- **Packages:** static site, project package (also importable) and asset package. Layouts are in `docs/PROJECT_FORMAT.md`.
+
+**Validation** (`validateForExport`):
+- **Errors block the static export:** reference issues, missing asset bytes, all pages empty, duplicate slugs.
+- **Warnings:** empty page, missing alt text, video without a source, empty scene, no lights, assets over 10 MB.
+- The report lists every file with its size.
+
+**Not implemented yet** (§5–6):
+- Asset optimization (image re-encoding, KTX2, Draco) and minification beyond the Vite build of the runtime.
+- Code splitting of the exported runtime (≈730 kB minified, ≈188 kB gzip, included only when a page has a 3D section).
+- Performance budgets.
+
+**Tests:**
+- `src/export/export.test.ts`: ZIP, HTML/CSS, escaping, validation, packages, and the real runtime bundle executing in jsdom.
+- `src/workspaces/export/ExportWorkspace.test.tsx`: workflow 5 through the UI.
+- `src/export/projectPackage.test.tsx`.
+- `src/runtime/player/player.test.tsx`.

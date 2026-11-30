@@ -1,1 +1,63 @@
-# WebNode
+# NODEWEB
+
+A visual, node-based desktop editor for interactive, animated 3D websites. You build pages, a 3D scene, keyframe animations and node-graph interactions, preview them, and export a static site. No code is needed.
+
+Stack: Tauri 2, React 19, TypeScript, Vite, Three.js / React Three Fiber, @xyflow/react, Zustand and Tailwind. The animation engine is custom (no GSAP).
+
+> Status: active development. See `docs/IMPLEMENTATION_PROGRESS.md` for the status of each feature and its known limitations. Native Windows/Tauri verification is still pending.
+
+## What works today
+
+| Area | Highlights |
+|---|---|
+| Projects | New, open, save, save as, recent projects, rename, duplicate, delete, crash recovery, unsaved-changes guard, central undo/redo, project-package (.nodeweb.zip) export and import |
+| Website builder | Pages, sections, containers, headings, text, images, buttons, links, navigation, cards, 3D sections, video, spacers. Flex/grid layout, spacing, typography, desktop/tablet/mobile overrides, site theme |
+| 3D editor | Primitives, text, GLB/glTF models, materials (colour, metalness, roughness, opacity, emissive, texture, normal map, UV), lights with shadows, cameras, gizmos, hierarchy |
+| Assets | PNG, JPG, WebP, SVG, GLB, glTF import (picker or drag and drop), thumbnails, metadata, deduplication by SHA-256, replace, delete |
+| Timeline | Keyframes for transforms, camera, material, light, visibility and opacity. Easing, loop, speed, scrubbing |
+| Node editor | 37 typed nodes (inputs, logic, animation, outputs), validated wires, live values, comments, minimap, templates |
+| Interactions | Click, hover, pointer, drag, keyboard, scroll and timers, driving the scene in Play mode, Preview and the exported site |
+| Preview | Real document data in desktop, tablet, mobile and full-screen modes |
+| Export | Static HTML/CSS/JS site, project package and asset package, with a validation report |
+| AI assistant | Prompt → validated node-graph proposal → review → explicit apply (one undo step). Mock (offline), Ollama and OpenAI-compatible providers |
+
+## Quick start (Windows PowerShell)
+
+```powershell
+# Requirements: Node.js 22+, Git. For the desktop app also Rust (stable) and the Tauri 2 Windows prerequisites (WebView2, MSVC build tools).
+git clone https://github.com/kishorerawat44/WebNode.git
+cd WebNode
+corepack enable
+pnpm install
+pnpm dev            # browser build at http://localhost:5173
+pnpm tauri:dev      # desktop app (needs Rust)
+```
+
+Tests and checks:
+
+```powershell
+pnpm test           # Vitest (unit, component, integration)
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm exec playwright install chromium; pnpm test:e2e   # browser E2E
+```
+
+More detail is in `docs/SETUP.md` and `docs/TESTING.md`.
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| `docs/IMPLEMENTATION_PROGRESS.md` | Status of each feature, tests and limitations |
+| `docs/ARCHITECTURE.md` | Layers, modules and the implementation map (§11) |
+| `docs/PROJECT_FORMAT.md` | Project file, schema v2, migrations, packages |
+| `docs/NODE_SYSTEM.md` | Node system, catalog, app integration (§12) |
+| `docs/ANIMATION_SYSTEM.md` | Timeline and the custom animation engine |
+| `docs/ASSET_SYSTEM.md` | Asset import, storage and limits |
+| `docs/WEBSITE_BUILDER.md` | Elements, layout and responsive styles |
+| `docs/EXPORT_SYSTEM.md` | Preview/export pipeline and validation |
+| `docs/AI_ASSISTANT.md` | AI assistant pipeline, providers and security |
+| `docs/SETUP.md`, `docs/TESTING.md` | Environment and test guide |
+
+The isolated research labs are `node-lab/` (node engine) and `ai-lab/` (AI graph generation). The app uses them through their public APIs.
