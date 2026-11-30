@@ -26,7 +26,7 @@ Only containers (section, container, card, navigation) accept children. Moves th
   - Stored as element props (`motion`, `motionTrigger`, `motionDelay`, `motionDuration`), so there is no schema change.
   - Exported as pure CSS: `@keyframes`, plus scroll-driven animations behind `@supports`, all inside `prefers-reduced-motion: no-preference`.
   - Plays in Preview and the exported site; the editing canvas stays still.
-- **AI:** the Chat can build a whole site from a prompt or pasted content (`docs/MCP_AND_CHAT.md` § Website builder).
+- **AI:** the Chat can build a whole site from a prompt, pasted content, or attached files (images, GLB/glTF models, .txt/.md/.docx/.pdf), using your files first (`docs/MCP_AND_CHAT.md` § Your files in the Chat, § Website builder).
 
 ## The 3D scene on a page
 

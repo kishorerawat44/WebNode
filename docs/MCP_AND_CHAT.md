@@ -9,12 +9,12 @@ NODEWEB can be driven by an AI model in two ways. Both use **the same validated 
 | Undo | Each AI reply = one undo step | No undo. Every successful write is saved to the file immediately |
 | Models | Ollama, LM Studio, OpenRouter, any OpenAI-compatible API, offline mock | Whatever the client supports |
 
-## The tools (24 shared + 3 Chat-only web tools)
+## The tools (25 shared + 3 Chat-only web tools)
 
-Read: `get_project_overview`, `list_scene_objects`, `get_page`, `list_node_types`, `get_node_graph`, `validate_project`.
+Read: `get_project_overview`, `list_scene_objects`, `get_page`, `list_node_types`, `get_node_graph`, `validate_project`, `list_assets` (images with pixel size, 3D models with size in metres and animation clips, and where each is used).
 
 Write:
-- **Scene:** `add_scene_object` (mesh, light, camera, group or 3D text), `update_scene_object` (name, transform, visibility, parent, material, light, camera, text), `delete_scene_objects`, `set_scene_settings` (active camera, background).
+- **Scene:** `add_scene_object` (mesh, light, camera, group, 3D text, or an imported 3D **model** with `assetId`, `fitSize`, `onGround` and `animation`), `update_scene_object` (name, transform, visibility, parent, material incl. `textureAssetId`, light, camera, text, `modelAnimation`, `fitSize`), `delete_scene_objects`, `set_scene_settings` (active camera, background).
 - **Website:** `add_page`, `add_page_element` (incl. `scene3d` to show the 3D scene on a page), `update_page_element` (content, per-breakpoint style), `delete_page_elements`.
 - **Animation:** `add_keyframe`, `set_timeline`.
 - **Node graph:** `add_node`, `connect_nodes`, `set_node_params`, `delete_graph_items`.
@@ -37,7 +37,7 @@ Guarantees, enforced in code and covered by tests (`src/agent/tools.test.ts`):
 - Node types come from the live registry; parameters go through the Node Lab's `validateParams`; wires go through `connectPorts` (type checks, no loops).
 - Styles go through the website builder's sanitiser (no `url()`, `;`, braces or scripts).
 - Locked objects and elements are refused.
-- No shared tool runs code, reads files, imports assets or uses the network. Only the Chat-only web tools use the network, under the rules in *Website builder*.
+- No shared tool runs code, reads files, imports assets or uses the network (they can only use assets already in the library). Only the Chat-only web tools use the network, under the rules in *Website builder*.
 - Units: rotations in **degrees**, colours `#rrggbb`, positions in metres with +Y up.
 
 ## In-app Chat
@@ -93,7 +93,7 @@ The ⚙ panel also has **Use NODEWEB from other AI apps (MCP)**: a ready-to-copy
 
 How a turn works (`src/agent/chat.ts`):
 1. The model gets a system prompt (rules plus a short project summary) and the tool list.
-2. Tool calls run on a working copy, and results (or errors) go back to the model. The loop stops after 12 rounds.
+2. Tool calls run on a working copy, and results (or errors) go back to the model. The loop stops after 40 rounds.
 3. When the reply is final, the whole turn is applied with `replaceDocument`, which is **one undo step**.
 4. If you edited the project while the model was working, **nothing is applied** and the panel says so.
 5. **Allow edits** off: only read tools are offered; write calls are refused.
@@ -104,6 +104,30 @@ Settings are shared with the AI Assistant (`nodeweb.ai.settings`, editor prefere
 **Model choice matters.** The model must support tool/function calling: Qwen 2.5/3, Llama 3.1+, Mistral/Mixtral, GPT-4o(-mini), Claude and Gemini via OpenRouter all do. Small models (≤3B) often call tools badly. If the server rejects tools, the panel says so.
 
 The **Offline mock** provider is not an AI. It maps a few phrases ("add a red cube", "add a light", "add a camera", "add 3d scene to the page", "list objects") to real tool calls, for trying the panel and for tests.
+
+## Your files in the Chat (images, 3D models, documents)
+
+Click 📎 (or drop files on the Chat) to attach, or click the pictures icon to pick something already in the **Assets library**. Attachments show as chips with thumbnails above the message box and on the sent message. Code: `src/workspaces/chat/attachments.ts`, `src/agent/documentText.ts`.
+
+| File | What happens |
+|---|---|
+| PNG, JPG, WebP, SVG | Imported into the Assets library (deduplicated by content: a file that is already there is reused). The AI is told the asset id and pixel size. It is also **sent as a picture**, downscaled to at most 1024 px JPEG, up to 8 per message. |
+| GLB, glTF (self-contained) | Imported into the library. The AI is told the id, the model size in metres (read from the glTF accessor bounds at import) and its animation clips. |
+| .txt, .md, .csv, .json, .html | Read as text (HTML tags stripped). |
+| .docx | Text extracted with **mammoth** 1.13 (BSD-2-Clause; browser build, loaded only when needed). Formatting and pictures inside the document are not used. |
+| .pdf | Text extracted with **pdf.js** (`pdfjs-dist` 6.5, Apache-2.0; worker from the app's own files, loaded only when needed). Scanned PDFs without selectable text are refused with a clear message. |
+
+Limits: 20 MB and 60,000 characters per document, 80,000 characters of document text per message (the rest is cut and the Chat says so). Media files follow the asset library rules (100 MB, validated by content).
+
+**Vision.** Images are always sent to the model as pictures. Vision models (GPT-4o/4.1, Claude, Gemini, Qwen-VL, LLaVA/Llama 3.2 Vision, …) can then see them and choose where each fits, write alt text and match colours. If the service rejects images (a text-only model), the Chat retries the same request without them, says so, and the AI only knows names and sizes. Other errors are never hidden. Pictures cost tokens. After the turn, history keeps a text note (`[image: name]`) instead of the picture, so later turns do not resend it.
+
+**How the AI uses them.** The system prompt lists the asset library, and the builder guide says *user assets come first*:
+- images go into image elements or textures (`update_scene_object` → `material.textureAssetId`);
+- 3D models are placed with `add_scene_object` kind `model`: `fitSize` scales so the largest side is that many metres, `onGround` (default on) rests the model on y = 0 centred at its position (rotation is not taken into account), `animation` plays one of its clips; then `animate_object` / `add_interaction` add spin, float, hover and click effects;
+- document text becomes the site content;
+- it should not search the internet for something you already supplied.
+
+Models imported before this version have no stored size: `fitSize` then asks you to re-import the file (scale still works).
 
 ## Website builder (Chat)
 
@@ -135,7 +159,7 @@ The whole build is **one undo step**. Up to 40 tool rounds run per message, and 
 - Search words are sent to those services. Turn **Web** off to prevent this.
 
 **What it cannot do:**
-- Download 3D model files: no free, key-less, CORS-enabled model source has been wired in. 3D content is built from primitives.
+- Download 3D model files from the internet: no free, key-less, CORS-enabled model source has been wired in. 3D content is built from primitives or from models you attach.
 - Browse arbitrary websites, or use general web search (that needs a paid search API key).
 - Generate code.
 - The model must support tool calling. Small local models often struggle with a plan the size of `build_website`, so use a capable model (e.g. GPT-4.1/4o, Claude, Gemini, Qwen 2.5/3 32B+, Llama 3.3 70B).

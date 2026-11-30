@@ -5,7 +5,7 @@
  */
 import type { ProjectDocument } from '../core/document/types';
 import { AGENT_TOOLS, findTool, runTool } from './tools';
-import type { ChatClient, ChatMessage, ToolSpec } from './chatClient';
+import { ChatError, hasImages, withoutImages, type ChatClient, type ChatMessage, type ContentPart, type ToolSpec } from './chatClient';
 import { WEB_TOOLS, findWebTool, runWebTool, type WebToolContext } from './webTools';
 
 export interface ToolStep {
@@ -22,6 +22,8 @@ export interface ChatTurnOptions {
   /** Earlier conversation (user / assistant / tool messages, no system). */
   history: readonly ChatMessage[];
   userText: string;
+  /** Extra user content: attached images (sent to vision models) and document text. */
+  attachments?: readonly ContentPart[];
   doc: ProjectDocument;
   /** When false only read-only tools are offered and write calls are refused. */
   allowEdits: boolean;
@@ -30,6 +32,8 @@ export interface ChatTurnOptions {
   web?: Omit<WebToolContext, 'signal'>;
   signal?: AbortSignal;
   onStep?: (step: ToolStep) => void;
+  /** Called when the turn had to drop images because the model cannot read them. */
+  onNotice?: (text: string) => void;
 }
 
 export interface ChatTurnResult {
@@ -41,6 +45,16 @@ export interface ChatTurnResult {
   steps: ToolStep[];
   /** True when the step limit stopped the loop. */
   truncated: boolean;
+  /** True when images were dropped because the model rejected them. */
+  imagesDropped?: boolean;
+}
+
+/** Does a provider error look like “this model cannot take images”? */
+export function isVisionUnsupported(error: unknown): boolean {
+  const msg = (error as Error)?.message ?? '';
+  const status = error instanceof ChatError ? error.status : undefined;
+  if (status !== undefined && ![400, 404, 415, 422, 500].includes(status)) return false;
+  return /image|vision|multi-?modal|image_url|content.*(must be a string|array|list)|unsupported content/i.test(msg);
 }
 
 const MAX_TOOL_RESULT = 12_000;
@@ -62,6 +76,7 @@ export function websiteBuilderGuide(web: boolean): string {
     '3. Call build_website ONCE with the whole plan: theme (font, background, text, accent), siteTitle, description and every page with its full element tree. Use replaceExisting:true when the user wants a new site. Use var(--nw-accent), var(--nw-text) and var(--nw-bg) in styles so colours follow the theme. Make it responsive (sections: padding "96px 24px", maxWidth containers, flex/grid; mobileStyle for smaller fonts and single columns). Give headings and cards motion, e.g. motion "fade-up" with motionTrigger "scroll" and staggered motionDelay (0, 120, 240 ms).',
     '4. 3D: put a scene3d element in the hero (style height "70vh" or similar). Build a relevant 3D composition from primitives (box, sphere, cylinder, cone, torus, plane), groups and 3D text with colours matching the theme; add a camera (set_scene_settings activeCameraId) and lights (ambient + directional or point); set the scene background to the theme background.',
     '5. Animate: animate_object for loops (spin, float, pulse, sway) using the same duration for all loops, pop-in/rise-in for entrances; add_interaction for hover-grow / click-spin / scroll-camera.',
+    '5b. USER ASSETS come first: when the user attached or listed images, 3D models or documents, use them (list_assets shows ids, pixel sizes, model sizes and animation clips). You can see attached images: choose where each fits (hero, gallery, team, product), write accurate alt text, and pick theme colours that match them. Place 3D models with add_scene_object kind "model" (fitSize in metres, onGround, animation = one of its clips), then animate_object / add_interaction them. Use document text as the site content. Do not search the internet for something the user already supplied.',
     '6. Call validate_project, then reply with a short summary: pages, sections, images (with credits), 3D objects and animations, and remind the user to open Preview.',
     'Work in as few tool rounds as possible (several tool calls per round are fine).',
   ].join('\n');
@@ -83,8 +98,18 @@ export function systemPrompt(doc: ProjectDocument, allowEdits: boolean, web = fa
     'Keep replies short and say what you changed.',
     ...(allowEdits ? ['', websiteBuilderGuide(web)] : []),
     '',
+    assetSummary(doc),
     `Project “${doc.meta.name}”. Pages: ${pages}. Scene objects: ${objects}${doc.scene.objects.length > 60 ? ' …' : ''}. Active camera: ${doc.scene.activeCameraId ?? 'none'}. Node graph: ${doc.nodeGraph.nodes.length} nodes.`,
   ].join('\n');
+}
+
+function assetSummary(doc: ProjectDocument): string {
+  if (!doc.assets.length) return 'Asset library: empty.';
+  const items = doc.assets.slice(0, 40).map((a) => {
+    const extra = a.kind === 'image' ? (a.width ? `${a.width}×${a.height}px` : '') : [a.bounds ? `${a.bounds.max.map((v, i) => Math.round((v - a.bounds!.min[i]) * 100) / 100).join('×')} m` : '', a.animations?.length ? `clips: ${a.animations.join(', ')}` : ''].filter(Boolean).join(', ');
+    return `${a.name} (${a.kind}, id ${a.id}${extra ? `, ${extra}` : ''})`;
+  });
+  return `Asset library: ${items.join('; ')}${doc.assets.length > 40 ? ' … (list_assets for all)' : ''}.`;
 }
 
 function parseArgs(raw: string): { ok: true; value: unknown } | { ok: false; error: string } {
@@ -100,7 +125,9 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
   const maxSteps = o.maxSteps ?? 40;
   const web = !!o.web;
   const tools = toolSpecs(o.allowEdits, web);
-  const added: ChatMessage[] = [{ role: 'user', content: o.userText }];
+  const firstMessage: ChatMessage = o.attachments?.length ? { role: 'user', content: [{ type: 'text', text: o.userText }, ...o.attachments] } : { role: 'user', content: o.userText };
+  const added: ChatMessage[] = [firstMessage];
+  let imagesDropped = false;
   const steps: ToolStep[] = [];
   let doc = o.doc;
   let changed = false;
@@ -112,12 +139,21 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
 
   for (let round = 0; round < maxSteps; round++) {
     if (o.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
-    const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(doc, o.allowEdits, web) }, ...history, ...added];
-    const reply = await o.client.chat(messages, tools, o.signal);
+    let messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(doc, o.allowEdits, web) }, ...history, ...added];
+    if (imagesDropped) messages = withoutImages(messages);
+    let reply;
+    try {
+      reply = await o.client.chat(messages, tools, o.signal);
+    } catch (error) {
+      if (imagesDropped || o.signal?.aborted || !hasImages(messages) || !isVisionUnsupported(error)) throw error;
+      imagesDropped = true;
+      o.onNotice?.(`This model cannot read images (${(error as Error).message.slice(0, 160)}). Continuing without them — the assistant only knows their names and sizes. Pick a vision model (e.g. GPT-4o, Claude, Gemini, Qwen-VL, LLaVA) to let it see images.`);
+      reply = await o.client.chat(withoutImages(messages), tools, o.signal);
+    }
     if (!reply.toolCalls.length) {
       const text = reply.content.trim() || (changed ? 'Done.' : 'I have nothing to add.');
       added.push({ role: 'assistant', content: text });
-      return { added, reply: text, doc, changed, steps, truncated: false };
+      return { added: withoutImages(added), reply: text, doc, changed, steps, truncated: false, imagesDropped };
     }
     added.push({ role: 'assistant', content: reply.content || null, tool_calls: reply.toolCalls });
     for (const call of reply.toolCalls) {
@@ -149,5 +185,5 @@ export async function runChatTurn(o: ChatTurnOptions): Promise<ChatTurnResult> {
   }
   const text = `Stopped after ${maxSteps} tool rounds.${changed ? ' The changes made so far are applied.' : ''}`;
   added.push({ role: 'assistant', content: text });
-  return { added, reply: text, doc, changed, steps, truncated: true };
+  return { added: withoutImages(added), reply: text, doc, changed, steps, truncated: true, imagesDropped };
 }

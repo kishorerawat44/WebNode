@@ -13,10 +13,11 @@
  *    node types must already exist (new ids are generated here).
  *  - No tool executes code, reads files or makes network requests.
  */
-import type { BreakpointKey, ElementType, GeometryType, Interpolation, LightType, Page, ProjectDocument, SceneObject, Vec3, WebElement } from '../core/document/types';
+import type { Asset, BreakpointKey, ElementType, GeometryType, Interpolation, LightType, Page, ProjectDocument, SceneObject, Vec3, WebElement } from '../core/document/types';
 import { INTERPOLATIONS } from '../core/document/types';
-import { ELEMENT_LABELS, createCamera, createGroup, createLight, createMesh, createPage, createText } from '../core/document/factory';
+import { ELEMENT_LABELS, createCamera, createGroup, createLight, createMesh, createModel, createPage, createText } from '../core/document/factory';
 import { findObject } from '../core/document/queries';
+import { assetUsages } from '../core/assets/usages';
 import { findReferenceIssues } from '../core/document/validate';
 import { validateDocument } from '../core/document/serialize';
 import { addObject, deleteObjects, reparent } from '../core/scene/sceneOps';
@@ -243,6 +244,53 @@ function checkNodeParams(doc: ProjectDocument, def: AnyNodeDefinition, params: R
 /* ------------------------------------------------------------------ */
 /* Tools                                                               */
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Imported assets                                                     */
+/* ------------------------------------------------------------------ */
+
+function modelClip(asset: Asset | undefined, clip: unknown): string {
+  const clips = asset?.animations ?? [];
+  if (!clips.includes(String(clip))) throw new ToolError(clips.length ? `Unknown animation “${String(clip)}”. This model has: ${clips.join(', ')}.` : 'This model has no animations.');
+  return String(clip);
+}
+
+/** Scale a model so its largest side is `size` metres; optionally rest it on y=0 centred at its x/z position. */
+function fitModel(doc: ProjectDocument, obj: SceneObject, size: number | undefined, onGround: boolean): void {
+  const b = doc.assets.find((x) => x.id === obj.model?.assetId)?.bounds;
+  if (!b) {
+    if (size !== undefined) throw new ToolError('This model has no size information (re-import it), so fitSize cannot be used; set scale instead.');
+    return;
+  }
+  const dims = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+  const largest = Math.max(...dims);
+  if (size !== undefined && largest > 0) {
+    const s = size / largest;
+    obj.scale = { x: s, y: s, z: s };
+  }
+  if (onGround) {
+    const s = obj.scale.x;
+    obj.position.x -= ((b.min[0] + b.max[0]) / 2) * s;
+    obj.position.z -= ((b.min[2] + b.max[2]) / 2) * s;
+    obj.position.y -= b.min[1] * s;
+  }
+}
+
+export function describeAsset(doc: ProjectDocument, a: Asset) {
+  const size = a.bounds ? a.bounds.max.map((v, i) => round(v - a.bounds!.min[i], 3)) : undefined;
+  const usedBy = assetUsages(doc, a.id).map((u) => `${u.kind} on ${u.ownerName} (${u.ownerId})`);
+  return {
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    mime: a.mime,
+    sizeKB: Math.round(a.size / 1024),
+    ...(a.width && a.height ? { pixels: `${a.width}×${a.height}` } : {}),
+    ...(a.animations?.length ? { animations: a.animations } : {}),
+    ...(size ? { modelSizeMetres: { x: size[0], y: size[1], z: size[2] } } : {}),
+    usedBy,
+  };
+}
 
 /* ------------------------------------------------------------------ */
 /* Website builder (AI builds a whole site in a few calls)             */
@@ -603,15 +651,32 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     },
   },
 
+  {
+    name: 'list_assets',
+    title: 'List assets',
+    description: 'The project asset library: images (pixel size) and 3D models (size in metres, animation clips), with where each is used. Use image ids for image elements or textures and model ids for add_scene_object kind "model".',
+    inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['image', 'model'], description: 'Optional filter' } }, additionalProperties: false },
+    readOnly: true,
+    run: (doc, a) => {
+      const assets = doc.assets.filter((x) => !a.kind || x.kind === a.kind);
+      return { message: `${assets.length} asset(s).`, assets: assets.map((x) => describeAsset(doc, x)) };
+    },
+  },
+
   /* ---------------- scene ---------------- */
   {
     name: 'add_scene_object',
     title: 'Add 3D object',
-    description: 'Add a 3D object: a primitive mesh, light, camera, group or 3D text. Returns the new id.',
+    description:
+      'Add a 3D object: a primitive mesh, light, camera, group, 3D text, or an imported 3D model (kind "model" + assetId from list_assets). For models, fitSize scales the model so its largest side is that many metres and onGround places it on y=0; animation plays one of its built-in clips.',
     inputSchema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['mesh', 'light', 'camera', 'group', 'text'] },
+        kind: { type: 'string', enum: ['mesh', 'light', 'camera', 'group', 'text', 'model'] },
+        assetId: id('For kind=model: a model asset id (list_assets)'),
+        fitSize: { type: 'number', minimum: 0.01, maximum: 1000, description: 'For kind=model: largest dimension in metres after scaling' },
+        onGround: { type: 'boolean', description: 'For kind=model: rest the model on the ground (y=0) and centre it on x/z at position (default true)' },
+        animation: { type: 'string', maxLength: 200, description: 'For kind=model: name of a built-in animation clip to play' },
         geometry: { type: 'string', enum: GEOMETRIES, description: 'For kind=mesh (default box)' },
         lightType: { type: 'string', enum: LIGHTS, description: 'For kind=light (default point)' },
         text: { type: 'string', maxLength: 200, description: 'For kind=text' },
@@ -642,6 +707,13 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         case 'group':
           obj = createGroup();
           break;
+        case 'model': {
+          const asset = doc.assets.find((x) => x.id === a.assetId);
+          if (!asset || asset.kind !== 'model') throw new ToolError(`“${String(a.assetId ?? '')}” is not a 3D model asset id. Call list_assets.`);
+          obj = createModel(asset.id, asset.name.replace(/\.(glb|gltf)$/i, ''));
+          if (a.animation !== undefined) obj.model!.animation = modelClip(asset, a.animation);
+          break;
+        }
         default:
           obj = createText(typeof a.text === 'string' && a.text ? a.text : 'Hello');
           obj.position.y = 1;
@@ -651,6 +723,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       if (a.position) mergeVec(obj.position, a.position);
       if (a.rotationDegrees) mergeVec(obj.rotation, a.rotationDegrees, DEG);
       if (a.scale) mergeVec(obj.scale, a.scale);
+      if (obj.kind === 'model') fitModel(doc, obj, a.fitSize as number | undefined, a.onGround !== false);
+      else if (a.fitSize !== undefined || a.assetId !== undefined || a.animation !== undefined) throw new ToolError('assetId, fitSize and animation are only for kind "model".');
       if (a.color !== undefined) {
         const c = hex(a.color, 'color');
         if (obj.material) obj.material.color = c;
@@ -687,9 +761,12 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
             emissive: color('Glow colour'),
             emissiveIntensity: { type: 'number', minimum: 0, maximum: 20 },
             wireframe: { type: 'boolean' },
+            textureAssetId: id('Image asset id to use as colour texture ("" removes it)'),
           },
           additionalProperties: false,
         },
+        modelAnimation: { type: 'string', maxLength: 200, description: 'Model only: built-in clip to play ("" stops)' },
+        fitSize: { type: 'number', minimum: 0.01, maximum: 1000, description: 'Model only: rescale so the largest side is this many metres' },
         light: { type: 'object', properties: { color: color('Light colour'), intensity: { type: 'number', minimum: 0, maximum: 1000 } }, additionalProperties: false },
         camera: { type: 'object', properties: { fov: { type: 'number', minimum: 1, maximum: 179 }, near: { type: 'number', minimum: 0.001 }, far: { type: 'number', minimum: 0.01 } }, additionalProperties: false },
         text: { type: 'object', properties: { content: { type: 'string', maxLength: 200 }, size: { type: 'number', minimum: 0.01, maximum: 100 } }, additionalProperties: false },
@@ -721,6 +798,20 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
           obj.material.transparent = m.opacity < 1;
         }
         if (typeof m.wireframe === 'boolean') obj.material.wireframe = m.wireframe;
+        if (m.textureAssetId !== undefined) {
+          if (m.textureAssetId === '') obj.material.map = null;
+          else {
+            const img = doc.assets.find((x) => x.id === m.textureAssetId);
+            if (!img || img.kind !== 'image') throw new ToolError(`“${String(m.textureAssetId)}” is not an image asset id. Call list_assets.`);
+            obj.material.map = img.id;
+          }
+        }
+      }
+      if (a.modelAnimation !== undefined || a.fitSize !== undefined) {
+        if (obj.kind !== 'model' || !obj.model) throw new ToolError(`“${obj.name}” is not an imported 3D model.`);
+        const asset = doc.assets.find((x) => x.id === obj.model!.assetId);
+        if (a.modelAnimation !== undefined) obj.model.animation = a.modelAnimation === '' ? null : modelClip(asset, a.modelAnimation);
+        if (a.fitSize !== undefined) fitModel(doc, obj, a.fitSize as number, false);
       }
       const l = a.light as Record<string, unknown> | undefined;
       if (l) {

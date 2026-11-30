@@ -14,6 +14,11 @@
 
 - Tests never touch the network. AI tests use the mock provider. Persistence uses `src/test/fakeBackend.ts`. Asset bytes use the in-memory blob store.
 - Chat and MCP tests use the offline mock, scripted chat clients and a mocked `fetch` (`src/agent/*.test.ts`, `ChatPanel.test.tsx`). Reset the chat with `resetChatForTests()`.
+  - `assetTools.test.ts`: `list_assets`, model placement (`fitSize`, `onGround`, clips) and textures.
+  - `chatVision.test.ts`: image parts in the OpenAI/Anthropic formats, text-only history, the retry without images.
+  - `documentText.test.ts`: real .docx (mammoth browser build) and real PDF (pdf.js legacy build) extraction from fixtures built in code (`src/test/assetFixtures.ts`: `docx`, `pdf`, `zip`).
+  - `src/workspaces/chat/ChatAttachments.test.tsx`: 📎 upload, library picker, duplicates, errors, what is sent.
+  - `siteTools.test.ts`, `webTools.test.ts`: website builder and web tools (mocked HTTP). `src/diagnostics/diagnostics.test.tsx`: bug reports.
 - Reset shared state with `resetStores()` (`src/test/resetStores.ts`), plus `resetBlobStoreForTests()` and `resetAISettingsForTests()` where relevant.
 - jsdom has no WebGL. Rendering logic is tested through `SceneGraph` and `Player` against real Three.js objects without a renderer, and the viewport's no-WebGL fallback is tested as a UI path.
 - The export runtime bundle is built for real by the `nodewebRuntime()` Vite plugin and executed in jsdom (`src/export/export.test.ts`).
@@ -34,5 +39,5 @@
 
 - **E2E:** Playwright specs exist (`e2e/`), but could not be run in the development sandbox because the browser download was blocked. They were last updated for the canvas test id and need a real run.
 - **No pixel-level rendering tests:** WebGL output is verified manually.
-- **AI servers and MCP clients:** real Ollama, LM Studio, OpenRouter and MCP clients were not exercised in the sandbox.
+- **AI servers and MCP clients:** real Ollama, LM Studio, OpenRouter and MCP clients were not exercised in the sandbox. Vision with a real model, and the PDF worker and image downscaling in a real browser/webview, are untested (jsdom has no canvas or workers; tests fall back to the original image bytes and the Node pdf.js build).
 - **Tauri:** the native file dialogs, downloads and CSP need verification on Windows.

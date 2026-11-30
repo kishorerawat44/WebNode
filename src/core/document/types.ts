@@ -249,6 +249,8 @@ export interface Asset {
   /** GLB / glTF: animation clip names and node count. */
   animations?: string[];
   nodeCount?: number;
+  /** GLB / glTF: bounding box of the default scene in model units (metres). */
+  bounds?: { min: [number, number, number]; max: [number, number, number] };
 }
 
 /* ------------------------------------------------------------------ */
