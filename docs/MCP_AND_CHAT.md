@@ -31,15 +31,54 @@ Guarantees, enforced in code and covered by tests (`src/agent/tools.test.ts`):
 
 ## In-app Chat
 
-Open **Chat** in the right dock, click the ⚙ button, and pick a preset:
+Open the Chat with the **AI Chat** button (robot icon) in the top bar, or the **Chat** tab of the right dock. Click ⚙ (or *Connect an AI…*), pick a service under **AI service**, add a key if the service needs one, then press **Test connection**. In the Chat, the test checks that the model can **call tools**, which the bot needs.
 
-| Preset | Provider | Base URL | Model | Notes |
-|---|---|---|---|---|
-| Ollama | Ollama | `http://127.0.0.1:11434` | `qwen2.5` (change as needed) | Uses Ollama's OpenAI-compatible `/v1/chat/completions`. Run `ollama pull qwen2.5`. Start Ollama with `OLLAMA_ORIGINS` allowing the app (desktop: `tauri://localhost,http://tauri.localhost`; browser dev: `http://localhost:5173`) |
-| LM Studio | OpenAI-compatible | `http://localhost:1234/v1` | the loaded model's id | Start the local server in LM Studio (Developer tab) and turn on **Enable CORS** |
-| OpenRouter | OpenAI-compatible | `https://openrouter.ai/api/v1` | e.g. `openai/gpt-4o-mini` | Needs an OpenRouter API key |
+The catalog lives in `src/ai/providers.ts`. Base URLs were checked against the official provider SDK packages (`@ai-sdk/*` on npm) and public usage. Default models are only suggestions: every field stays editable, and **Load models from server** asks the service (`GET /models`).
 
-**Load models from server** fills the Model box from the server's `GET /models`. Any other OpenAI-compatible endpoint (OpenAI, Groq, Together, vLLM, llama.cpp server, …) works with the *OpenAI-compatible* provider in the browser build. In the desktop build, only the hosts listed under "Desktop security policy" below are reachable.
+**On this computer (free, no key):**
+
+| Service | Base URL | Setup |
+|---|---|---|
+| Ollama | `http://127.0.0.1:11434` (Chat uses its `/v1`) | `ollama pull qwen2.5`. Set `OLLAMA_ORIGINS` to allow the app (desktop: `tauri://localhost,http://tauri.localhost`; browser dev: `http://localhost:5173`) |
+| LM Studio | `http://localhost:1234/v1` | Developer tab → Start Server, turn on **Enable CORS**, load a tool-capable model |
+| Jan | `http://localhost:1337/v1` | Settings → Local API Server → Start; allow the app in its CORS settings |
+| llama.cpp server | `http://localhost:8080/v1` | `llama-server -m model.gguf --jinja` (`--jinja` enables tool calling) |
+| vLLM | `http://localhost:8000/v1` | `vllm serve <model> --enable-auto-tool-choice --tool-call-parser <parser>` plus `--allowed-origins` |
+| LocalAI | `http://localhost:8080/v1` | A model with function-calling support |
+
+**Cloud services (API key):**
+
+| Service | Protocol | Base URL | Default model |
+|---|---|---|---|
+| OpenAI | OpenAI | `https://api.openai.com/v1` | `gpt-4.1-mini` |
+| Anthropic Claude | **Anthropic Messages** (native, with browser access) | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
+| Google Gemini | OpenAI-compatible endpoint | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| OpenRouter | OpenAI | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` |
+| Groq | OpenAI | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
+| Mistral AI | OpenAI | `https://api.mistral.ai/v1` | `mistral-large-latest` |
+| DeepSeek | OpenAI | `https://api.deepseek.com` | `deepseek-v4-flash` |
+| xAI Grok | OpenAI | `https://api.x.ai/v1` | `grok-4-1-fast-non-reasoning` |
+| Together AI | OpenAI | `https://api.together.xyz/v1` | `Qwen/Qwen2.5-72B-Instruct-Turbo` |
+| Fireworks AI | OpenAI | `https://api.fireworks.ai/inference/v1` | `accounts/fireworks/models/llama-v3p3-70b-instruct` |
+| Cerebras | OpenAI | `https://api.cerebras.ai/v1` | `gpt-oss-120b` |
+| DeepInfra | OpenAI | `https://api.deepinfra.com/v1/openai` | `meta-llama/Llama-3.3-70B-Instruct` |
+| Hugging Face | OpenAI | `https://router.huggingface.co/v1` | `Qwen/Qwen2.5-72B-Instruct` |
+| GitHub Models | OpenAI | `https://models.github.ai/inference` | `openai/gpt-4.1-mini` |
+| NVIDIA NIM | OpenAI | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` |
+| Moonshot Kimi | OpenAI | `https://api.moonshot.ai/v1` | `kimi-k2-0905-preview` |
+| Alibaba Qwen (DashScope) | OpenAI | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| SambaNova | OpenAI | `https://api.sambanova.ai/v1` | `Meta-Llama-3.3-70B-Instruct` |
+| Azure OpenAI | OpenAI, key sent as `api-key` | `https://YOUR-RESOURCE.openai.azure.com/openai/v1` | your deployment name |
+
+**Other:**
+- *Custom (OpenAI-compatible):* any server with `/chat/completions`. The key is optional.
+- *Offline mock:* not an AI (see below).
+
+Each service keeps **its own key**, so switching from OpenAI to OpenRouter never sends the OpenAI key to OpenRouter. Keys stay in memory unless you tick *Remember keys on this device*, which stores them **unencrypted** in app storage. Keys are never written to project files.
+
+If something is missing, the settings say exactly what: a key (with the address to create one), a model, a base URL, or `YOUR-RESOURCE` still in the Azure URL.
+
+The ⚙ panel also has **Use NODEWEB from other AI apps (MCP)**: a ready-to-copy MCP client config with the open project's file path filled in (desktop projects). Browser-build projects live in browser storage, which MCP cannot reach, and the panel says so.
 
 How a turn works (`src/agent/chat.ts`):
 1. The model gets a system prompt (rules plus a short project summary) and the tool list.
@@ -49,7 +88,7 @@ How a turn works (`src/agent/chat.ts`):
 5. **Allow edits** off: only read tools are offered; write calls are refused.
 6. **Stop** cancels the request; nothing is applied.
 
-Settings are shared with the AI Assistant (`nodeweb.ai.settings`, editor preferences, never in project files). API keys stay in memory unless you tick *Remember key on this device*, which stores them **unencrypted** in app storage.
+Settings are shared with the AI Assistant (`nodeweb.ai.settings`, editor preferences). The Assistant uses the AI Lab providers for Ollama and Bearer-key services, and an adapter over the Chat client for Anthropic and Azure.
 
 **Model choice matters.** The model must support tool/function calling: Qwen 2.5/3, Llama 3.1+, Mistral/Mixtral, GPT-4o(-mini), Claude and Gemini via OpenRouter all do. Small models (≤3B) often call tools badly. If the server rejects tools, the panel says so.
 
@@ -115,11 +154,17 @@ The server reads the file fresh before every tool call and writes it atomically 
 ## Desktop security policy
 
 The Tauri CSP `connect-src` allows exactly:
-- local Ollama (`127.0.0.1:11434`, `localhost:11434`)
-- LM Studio (`127.0.0.1:1234`, `localhost:1234`)
-- `https://openrouter.ai`
+- any server on this computer: `http://localhost:*` and `http://127.0.0.1:*`
+- the origin of every cloud service in the catalog, plus `https://*.openai.azure.com`
 
-Other remote endpoints remain blocked in the desktop app on purpose (see `docs/AI_ASSISTANT.md`). Requests come from the webview, so the server must allow the app's origin (CORS). The MCP server is a separate Node process and is not affected by the CSP.
+`src/ai/providers.test.ts` fails if a cloud preset is missing from either `csp` or `devCsp`, or if a blanket `https:` or `*` source is added. Any other remote host stays blocked in the desktop app on purpose (see `docs/AI_ASSISTANT.md`). The MCP server is a separate Node process and is not affected by the CSP.
+
+**CORS still applies.** The CSP decides which hosts the app may call. The service itself must also answer browser/webview requests (CORS):
+- Local servers need their "allow origins / CORS" option (see the setup column above).
+- Anthropic needs the `anthropic-dangerous-direct-browser-access` header, which NODEWEB sends.
+- Whether each cloud service accepts webview requests has **not been verified** from the sandbox. If one refuses, the Chat shows "Cannot reach … (CORS …)". Use OpenRouter or a local server for that model instead.
+
+The fix that removes the CORS limitation entirely is to send requests from the native side (Tauri's official HTTP plugin, `tauri-plugin-http`, with a URL allowlist). It is not built yet: it adds a Rust and an npm dependency, which needs approval.
 
 ## Tests
 
@@ -127,9 +172,10 @@ All offline:
 - `src/agent/tools.test.ts`: every tool, its validation and refusal paths, input immutability, save/load round trip.
 - `src/agent/mcp/server.test.ts`: handshake and version negotiation, `tools/list`, `tools/call` (save and isError), JSON-RPC errors, batches, read-only mode, the file store (create, atomic write, refusing foreign JSON), Streamable HTTP over a real socket incl. origin check.
 - `src/agent/chat.test.ts`: multi-step tool loop, error feedback, edits-off refusal, malformed arguments, step limit, abort, history trimming, the OpenAI-compatible client (request shape, endpoints for Ollama/LM Studio/OpenRouter, error hints, `/models`), the mock end to end.
-- `src/workspaces/chat/ChatPanel.test.tsx`: chat through the mock as one undo step, edits off, provider error shown, concurrent-edit protection, dock tab and presets.
+- `src/ai/providers.test.ts`: catalog validity, CSP kept in sync with the catalog, connection errors (missing key, model, URL, Azure placeholder), per-service keys and persistence, migration of older settings, endpoint and auth header per service (Gemini, DeepInfra, GitHub, Azure, OpenRouter, llama.cpp), the Anthropic client (message conversion, native headers, tool_use parsing, model list), the tool-calling test, and Assistant providers for Anthropic and Azure.
+- `src/workspaces/chat/ChatPanel.test.tsx`: chat through the mock as one undo step, edits off, provider error shown, concurrent-edit protection, dock tab, every service in the picker, keys not crossing services, tool-calling test, MCP config panel, *Connect an AI…*.
 
-**Not verified here:** real Ollama, LM Studio or OpenRouter servers and real MCP clients (no network access to them in the sandbox). The stdio and HTTP server were exercised with hand-written JSON-RPC clients.
+**Not verified here:** real calls to any AI service (local or cloud), their CORS behaviour, and real MCP clients (no network access to them in the sandbox). The stdio and HTTP server were exercised with hand-written JSON-RPC clients.
 
 ## Limitations
 

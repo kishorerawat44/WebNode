@@ -13,7 +13,8 @@ import { nodeRegistry } from '../../engine/registry';
 import { NUMERIC_PROPERTIES } from '../../runtime/properties';
 import { EXAMPLES, MAX_PROMPT_LENGTH } from '../../ai/aiLab';
 import { applyProposal, previewValues, runAssistant, type AssistantRun } from '../../ai/assistant';
-import { createProvider, PROVIDER_DEFAULTS, useAISettings } from '../../ai/aiSettings';
+import { createProvider, useAISettings } from '../../ai/aiSettings';
+import { presetFor } from '../../ai/providers';
 import { AISettingsSection } from './AISettingsSection';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
@@ -34,6 +35,7 @@ export function AssistantPanel() {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const providerKind = useAISettings((s) => s.provider);
+  const presetId = useAISettings((s) => s.preset);
 
   const proposal = run?.proposal ?? null;
   const values = useMemo(() => (proposal ? previewValues(proposal) : []), [proposal]);
@@ -119,7 +121,7 @@ export function AssistantPanel() {
               Cancel
             </Button>
           )}
-          <span className="text-[11px] text-text-muted">{PROVIDER_DEFAULTS[providerKind].label}</span>
+          <span className="text-[11px] text-text-muted">{presetFor({ preset: presetId, provider: providerKind }).label}</span>
         </div>
         {!run && !busy && (
           <div className="mt-3">

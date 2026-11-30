@@ -46,15 +46,19 @@ Open them with the gear icon in the panel (`src/ai/aiSettings.ts`).
 
 ## Desktop security policy (decision)
 
-The Tauri CSP `connect-src` allows local Ollama (`http://127.0.0.1:11434`, `http://localhost:11434`), LM Studio's local server (`http://127.0.0.1:1234`, `http://localhost:1234`) and `https://openrouter.ai`. The last two were added for the Chat bot (`docs/MCP_AND_CHAT.md`): they are fixed, well-known hosts.
+The Tauri CSP `connect-src` allows any local server (`http://localhost:*`, `http://127.0.0.1:*`) and the fixed origins of the cloud services in the provider catalog (`src/ai/providers.ts`; a test keeps the two in sync). See `docs/MCP_AND_CHAT.md` for the list and for CORS.
 
-Other remote OpenAI-compatible endpoints are **blocked in the desktop app** on purpose. Allowing `https:` in general would let any page script reach any host. To support them properly, route the requests through a Tauri-side command that holds the key, as recommended in `ai-lab/ARCHITECTURE.md`. That is not built yet.
+Other remote endpoints are **blocked in the desktop app** on purpose. Allowing `https:` in general would let any page script reach any host. To support them properly, route the requests through a Tauri-side command that holds the key, as recommended in `ai-lab/ARCHITECTURE.md`. That is not built yet.
 
 In the browser build, remote endpoints work when the server allows CORS.
 
 ## Settings UI and Chat
 
-The provider settings live in `src/workspaces/assistant/AISettingsSection.tsx` and are shared by the AI Assistant and the Chat panel. The section has presets (Ollama, LM Studio, OpenRouter) and *Load models from server* (`GET /models`).
+The provider settings live in `src/workspaces/assistant/AISettingsSection.tsx` and are shared by the AI Assistant and the Chat panel.
+- **AI service** picks from the catalog in `src/ai/providers.ts`: 6 local servers, 19 cloud services, a custom OpenAI-compatible endpoint, and the mock.
+- Each service keeps its own key.
+- *Load models from server* uses `GET /models`.
+- For Anthropic and Azure, the Assistant uses an adapter over the Chat client (`createProvider` in `src/ai/aiSettings.ts`).
 
 The **Chat** bot edits the whole project (scene, pages, timeline, node graph) through tool calling, and the same tools are exposed over **MCP**. See `docs/MCP_AND_CHAT.md`.
 

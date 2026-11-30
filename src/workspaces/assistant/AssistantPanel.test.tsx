@@ -72,8 +72,9 @@ describe('AI assistant panel', () => {
     await user.click(screen.getByRole('button', { name: 'AI settings' }));
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
     await waitFor(() => expect(screen.getByTestId('ai-test-result')).toBeInTheDocument());
-    await user.selectOptions(screen.getByLabelText('AI provider'), 'openai-compatible');
+    await user.selectOptions(screen.getByLabelText('AI service'), 'openai');
     expect(screen.getByLabelText('API key')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('AI base URL')).toHaveAttribute('placeholder', 'https://api.openai.com/v1');
   });
 
   it('is reachable as the AI tab of the right dock (lazy loaded)', async () => {

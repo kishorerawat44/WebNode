@@ -1,4 +1,4 @@
-import { Redo2, Save, Settings, Undo2, Hexagon } from 'lucide-react';
+import { Bot, Redo2, Save, Settings, Undo2, Hexagon } from 'lucide-react';
 import { useDocumentStore } from '../core/store/documentStore';
 import { useSessionStore } from '../core/store/sessionStore';
 import { saveCurrentProject } from '../core/files/fileActions';
@@ -10,7 +10,7 @@ import { ProjectNameField } from './ProjectNameField';
 
 /**
  * Top bar (§4.1): brand, File menu, project name + save status, workspace
- * tabs, undo/redo, settings, quick save. Every control is wired to the store.
+ * tabs, undo/redo, AI chat, settings, quick save. Every control is wired to the store.
  */
 export function TopBar() {
   const document = useDocumentStore((s) => s.document);
@@ -24,6 +24,7 @@ export function TopBar() {
   const workspace = useSessionStore((s) => s.workspace);
   const setWorkspace = useSessionStore((s) => s.setWorkspace);
   const setSettingsOpen = useSessionStore((s) => s.setSettingsOpen);
+  const setRightDockTab = useSessionStore((s) => s.setRightDockTab);
 
   const saveStatus = saving
     ? { label: 'Saving…', className: 'text-text-secondary' }
@@ -84,6 +85,13 @@ export function TopBar() {
           <Redo2 size={16} />
         </IconButton>
       </div>
+
+      {/* AI chat (opens the Chat tab of the right dock) */}
+      {document && (
+        <IconButton label="AI Chat — edit the project by talking to an AI" size={16} onClick={() => setRightDockTab('chat')}>
+          <Bot size={16} />
+        </IconButton>
+      )}
 
       {/* Settings */}
       <IconButton label="Settings" size={16} onClick={() => setSettingsOpen(true)}>
