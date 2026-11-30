@@ -56,7 +56,7 @@ export const TEMPLATES: readonly InteractionTemplate[] = [
           ['out', 'output.setProperty', { object: id, property: 'rotation.y' }, 4, 0],
         ],
         [
-          ['click', 'pressed', 'trig', 'condition'],
+          ['click', 'clicked', 'trig', 'condition'],
           ['trig', 'fired', 'rand', 'resample'],
           ['rand', 'value', 'smooth', 'target'],
           ['smooth', 'value', 'out', 'value'],
