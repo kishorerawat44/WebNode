@@ -375,6 +375,11 @@ const RECIPES: readonly Recipe[] = [
 
 export const RECIPE_IDS = RECIPES.map((r) => r.id);
 export const MIN_RECIPE_SCORE = 3;
+/**
+ * When the request needs features the catalog lacks, a weak match (e.g. only
+ * the word "when") must not turn it into an unrelated graph.
+ */
+export const MIN_RECIPE_SCORE_WITH_UNSUPPORTED = 5;
 
 export function rankRecipes(intent: Intent): { id: string; score: number }[] {
   return RECIPES.map((r) => ({ id: r.id, score: r.score(intent) })).sort((a, b) => b.score - a.score);
@@ -383,8 +388,9 @@ export function rankRecipes(intent: Intent): { id: string; score: number }[] {
 /** Build the best-fitting plan, or `null` when no recipe fits or a planned node is missing from the registry. */
 export function planGraph(intent: Intent, registry: NodeRegistry): GraphPlan | null {
   const ranked = rankRecipes(intent);
+  const min = intent.unsupported.length ? MIN_RECIPE_SCORE_WITH_UNSUPPORTED : MIN_RECIPE_SCORE;
   for (const { id, score } of ranked) {
-    if (score < MIN_RECIPE_SCORE) break;
+    if (score < min) break;
     const recipe = RECIPES.find((r) => r.id === id) as Recipe;
     const b = new PlanBuilder();
     recipe.build(intent, b);

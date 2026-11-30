@@ -126,6 +126,7 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
 /** Remove control characters (except newline/tab) and collapse whitespace. */
 export function sanitizePrompt(raw: string): string {
   return raw
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -191,9 +192,13 @@ export function analyzePrompt(raw: string): Intent {
       : 'normal';
 
   const axes: ('x' | 'y')[] = [];
-  const both = /\b(both axes|x and y|y and x|all directions|in two dimensions|2d|follows? the (mouse|cursor|pointer))\b/.test(text);
-  if (both || /\b(horizontal(ly)?|left (and|or|to) right|x[- ]axis|sideways)\b/.test(text)) axes.push('x');
-  if (both || /\b(vertical(ly)?|up (and|or) down|y[- ]axis)\b/.test(text)) axes.push('y');
+  const explicitBoth = /\b(both axes|x and y|y and x|all directions|in two dimensions|2d)\b/.test(text);
+  const wantsX = /\b(horizontal(ly)?|left (and|or|to) right|x[- ]axis|sideways)\b/.test(text);
+  const wantsY = /\b(vertical(ly)?|up (and|or) down|y[- ]axis)\b/.test(text);
+  // "follows the mouse" implies both axes unless one axis is named explicitly.
+  const both = explicitBoth || (!wantsX && !wantsY && /\bfollows? the (mouse|cursor|pointer)\b/.test(text));
+  if (both || wantsX) axes.push('x');
+  if (both || wantsY) axes.push('y');
 
   const colors = [...new Set([...text.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/g)].map((m) => m[0]))];
   for (const [name, hex] of Object.entries(COLOR_NAMES)) {

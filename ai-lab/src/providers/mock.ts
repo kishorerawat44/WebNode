@@ -113,13 +113,13 @@ function applyFault(fault: MockFault, draft: { graph: PlanShape['graph']; output
       if (nodes[1] && nodes[0]) nodes[1].id = nodes[0].id;
       return null;
     case 'cycle': {
-      const last = edges[edges.length - 1];
-      if (first && last && edges.length > 1) {
-        edges.push({ id: 'eLoop', source: last.target, sourcePort: 'value', target: first.target, targetPort: first.targetPort });
-        const lastEdge = edges[edges.length - 1] as DraftEdge;
-        // feed back into the first processing node's input to close a loop
-        lastEdge.targetPort = first.targetPort;
-        edges.splice(0, 1);
+      // Feed the final output back into the last connection that does not
+      // target the output node itself: closes a loop through the chain.
+      const out = draft.outputs[0];
+      const back = out ? [...edges].reverse().find((e) => e.target !== out.nodeId) : undefined;
+      if (out && back) {
+        back.source = out.nodeId;
+        back.sourcePort = out.port;
       }
       return null;
     }
