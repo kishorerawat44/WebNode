@@ -10,9 +10,11 @@ import { Bot, CheckCircle2, Loader2, Send, Settings2, Square, Trash2, Wrench, XC
 import type { ProjectDocument } from '../../core/document/types';
 import { useDocumentStore } from '../../core/store/documentStore';
 import { useAISettings } from '../../ai/aiSettings';
+import { presetFor } from '../../ai/providers';
 import { runChatTurn, type ToolStep } from '../../agent/chat';
 import { createChatClient, MOCK_HELP, type ChatMessage } from '../../agent/chatClient';
 import { AISettingsSection } from '../assistant/AISettingsSection';
+import { McpConnectInfo } from './McpConnectInfo';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 
@@ -56,6 +58,8 @@ export function ChatPanel() {
   const { entries, allowEdits, projectId } = useChatStore();
   const provider = useAISettings((s) => s.provider);
   const model = useAISettings((s) => s.model);
+  const presetId = useAISettings((s) => s.preset);
+  const service = presetFor({ preset: presetId, provider });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -126,8 +130,8 @@ export function ChatPanel() {
       <div className="flex items-center gap-2 border-b border-border-base px-3 py-2 text-xs">
         <Bot className="h-4 w-4 text-accent" aria-hidden />
         <span className="font-medium text-text-primary">Chat</span>
-        <span className="min-w-0 flex-1 truncate text-[11px] text-text-muted" title={provider === 'mock' ? 'Offline mock' : `${provider} ${model}`}>
-          {provider === 'mock' ? 'Offline mock' : model || provider}
+        <span className="min-w-0 flex-1 truncate text-[11px] text-text-muted" title={provider === 'mock' ? 'Offline mock' : `${service.label} · ${model || service.model}`}>
+          {provider === 'mock' ? 'Offline mock' : `${service.label} · ${model || service.model || 'no model'}`}
         </span>
         <button type="button" aria-label="Clear chat" title="Clear chat" className="text-text-muted hover:text-text-primary disabled:opacity-40" disabled={busy || entries.length === 0} onClick={() => useChatStore.setState({ history: [], entries: [] })}>
           <Trash2 className="h-3.5 w-3.5" />
@@ -136,13 +140,23 @@ export function ChatPanel() {
           <Settings2 className="h-3.5 w-3.5" />
         </button>
       </div>
-      {showSettings && <AISettingsSection />}
+      {showSettings && (
+        <>
+          <AISettingsSection mode="chat" />
+          <McpConnectInfo />
+        </>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3 text-xs" aria-live="polite">
         {entries.length === 0 && (
           <div className="flex flex-col gap-2 text-text-muted">
             <p>Ask the assistant to build or change your project, for example “add a red sphere and a light”, “put the 3D scene on the home page”, or “make the cube spin over 4 seconds”.</p>
             <p>It edits through the same validated tools as the MCP server, and every reply is one undo step.</p>
-            {provider === 'mock' && <p className="text-warning">{MOCK_HELP}</p>}
+            {provider === 'mock' && (
+              <>
+                <p className="text-warning">{MOCK_HELP}</p>
+                <Button onClick={() => setShowSettings(true)}>Connect an AI…</Button>
+              </>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-2">

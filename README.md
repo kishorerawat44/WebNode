@@ -20,7 +20,7 @@ Stack: Tauri 2, React 19, TypeScript, Vite, Three.js / React Three Fiber, @xyflo
 | Preview | Real document data in desktop, tablet, mobile and full-screen modes |
 | Export | Static HTML/CSS/JS site, project package and asset package, with a validation report |
 | AI assistant | Prompt → validated node-graph proposal → review → explicit apply (one undo step). Mock (offline), Ollama and OpenAI-compatible providers |
-| Chat bot and MCP | Right dock → Chat: an AI edits scene, pages, timeline and node graph through 20 validated tools (Ollama, LM Studio, OpenRouter or any OpenAI-compatible API; one undo step per reply). The same tools are available to external AI clients over MCP: `pnpm mcp:build`, then `node dist-mcp/nodeweb-mcp.mjs --project <file>` |
+| Chat bot and MCP | Top bar → AI Chat: an AI edits scene, pages, timeline and node graph through 20 validated tools, with one undo step per reply. Connect local servers (Ollama, LM Studio, Jan, llama.cpp, vLLM, LocalAI), cloud services (OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI Grok, Together, Fireworks, Cerebras, DeepInfra, Hugging Face, GitHub Models, NVIDIA, Moonshot, Qwen, SambaNova, Azure OpenAI) or any OpenAI-compatible endpoint. The same tools are available to external AI clients over MCP: `pnpm mcp:build`, then `node dist-mcp/nodeweb-mcp.mjs --project <file>` |
 
 ## Quick start (Windows PowerShell)
 

@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 372/372 tests in 37 files pass.
+- `vitest run`: 384/384 tests in 38 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -108,16 +108,16 @@ Branches `arena/73d2adff-webnode` (merged in PR #8) and `arena/f5393024-webnode`
 | Feature | Status | Files | Tests | Limitations |
 |---|---|---|---|---|
 | Assistant panel, full pipeline from intent to apply | TESTED | `src/ai/assistant.ts`, `src/workspaces/assistant/AssistantPanel.tsx` | `assistant.test.ts` (7), `AssistantPanel.test.tsx` (4) | Add/replace only, no in-place edits |
-| Providers: mock, Ollama, OpenAI-compatible, settings, connection test, presets (Ollama / LM Studio / OpenRouter), model list | TESTED (mock and failure path) | `src/ai/aiSettings.ts`, `src/workspaces/assistant/AISettingsSection.tsx`, `ai-lab/src/providers/*` | `assistant.test.ts`, `ai-lab/tests/providers.test.ts`, `ChatPanel.test.tsx`, `chat.test.ts` | Real servers not exercised. The desktop CSP allows local Ollama, LM Studio and OpenRouter only |
+| AI services: catalog of 27 (6 local, 19 cloud incl. OpenAI, Anthropic native, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Azure; custom; mock), per-service keys, model list, connection and tool-calling tests | TESTED (mocked HTTP) | `src/ai/providers.ts`, `src/ai/aiSettings.ts`, `src/agent/chatClient.ts`, `src/workspaces/assistant/AISettingsSection.tsx`, `ai-lab/src/providers/*` | `providers.test.ts` (10), `assistant.test.ts`, `chat.test.ts`, `ChatPanel.test.tsx`, `ai-lab/tests/providers.test.ts` | No real service was called from the sandbox. Desktop: CORS of each cloud service unverified; a native HTTP path (tauri-plugin-http) is not built |
 | Agent tools (20 validated read/write tools over the document) | TESTED | `src/agent/tools.ts`, `src/agent/schema.ts` | `tools.test.ts` (11) | No asset import, effects, colour keyframes or element reordering |
-| Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (5) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
+| Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection, top-bar AI Chat button, MCP config panel) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src/workspaces/chat/McpConnectInfo.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (7) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
 | MCP server (stdio and Streamable HTTP, protocol 2024-11-05 … 2025-11-25) | TESTED | `src/agent/mcp/*`, `vite.mcp.config.ts` | `mcp/server.test.ts` (8) | Tools only (no resources/prompts). Edits the project file; the open editor does not live-reload. Real MCP clients not exercised |
 
 ## Phase K — QA
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 372 tests |
+| Unit, component and integration suites | TESTED | 384 tests |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |
