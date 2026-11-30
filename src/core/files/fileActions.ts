@@ -13,6 +13,11 @@ import { useDocumentStore, type FileOpResult } from '../store/documentStore';
 import { usePromptStore } from '../store/promptStore';
 import { useSessionStore } from '../store/sessionStore';
 import { useToastStore } from '../store/toastStore';
+import { toPersistenceError } from '../persistence/errors';
+import { createId } from '../document/ids';
+import { deserializeDocument } from '../document/serialize';
+import type { ProjectDocument } from '../document/types';
+import { clearRecovery, type RecoverySnapshot } from '../store/sync';
 
 const toast = (kind: 'success' | 'error', message: string) => useToastStore.getState().push(kind, message);
 
@@ -129,4 +134,46 @@ export async function closeCurrentProject(): Promise<boolean> {
   useDocumentStore.getState().closeProject();
   useSessionStore.getState().setWorkspace('dashboard');
   return true;
+}
+
+/**
+ * Dashboard → Duplicate: copy a stored project under a new identity and
+ * name. Desktop: the save dialog asks where to write the copy.
+ */
+export async function duplicateStoredProject(ref: ProjectRef): Promise<FileOpResult> {
+  try {
+    const backend = getBackend();
+    const source = await backend.openProject(ref);
+    const { migratedFrom: _m, ...meta } = source.meta;
+    const name = `${source.meta.name} copy`;
+    const now = Date.now();
+    const copy = { ...source, meta: { ...meta, id: createId('doc'), name, createdAt: now, updatedAt: now } };
+    const created = await backend.createProject(name, copy);
+    if (!created) return 'cancelled';
+    toast('success', `Duplicated as “${name}”`);
+    return 'ok';
+  } catch (error) {
+    toast('error', `Could not duplicate “${ref.name}”: ${toPersistenceError(error).message}`);
+    return 'failed';
+  }
+}
+
+/**
+ * Restore an unsaved crash-recovery snapshot: open its project, then apply
+ * the recovered content as one undoable edit (the project shows as unsaved).
+ */
+export async function recoverProject(snapshot: RecoverySnapshot): Promise<FileOpResult> {
+  let recovered: ProjectDocument;
+  try {
+    recovered = deserializeDocument(snapshot.json);
+  } catch (error) {
+    clearRecovery();
+    toast('error', `The recovery data is damaged and was discarded: ${(error as Error).message}`);
+    return 'failed';
+  }
+  const result = await openStoredProject(snapshot.ref);
+  if (result !== 'ok') return result;
+  useDocumentStore.getState().replaceDocument(recovered);
+  toast('success', 'Unsaved changes recovered — save to keep them');
+  return 'ok';
 }

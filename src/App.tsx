@@ -3,6 +3,11 @@ import { SettingsDialog } from './shell/SettingsDialog';
 import { FileDialogs } from './shell/FileDialogs';
 import { useShortcuts } from './core/shortcuts/useShortcuts';
 import { useCloseGuard } from './core/files/useCloseGuard';
+import { useEffect } from 'react';
+import { installStoreSync } from './core/store/sync';
+import { installEditorRuntime } from './runtime/editorRuntime';
+import { installAssetRuntime } from './runtime/assets/assetRuntime';
+import { installEditorScene } from './runtime/three/editorScene';
 
 /**
  * NODEWEB application root. Wires global keyboard shortcuts and the
@@ -12,6 +17,16 @@ import { useCloseGuard } from './core/files/useCloseGuard';
 export function App() {
   useShortcuts();
   useCloseGuard();
+  useEffect(() => installStoreSync(), []);
+  useEffect(() => installEditorRuntime(), []);
+  useEffect(() => {
+    const offAssets = installAssetRuntime();
+    const offScene = installEditorScene();
+    return () => {
+      offAssets();
+      offScene();
+    };
+  }, []);
 
   return (
     <>

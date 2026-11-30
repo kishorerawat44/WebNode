@@ -1,6 +1,8 @@
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
+import { useState } from 'react';
 import { useSessionStore, type Density } from '../core/store/sessionStore';
+import { AUTOSAVE_OPTIONS, readAutosaveSeconds, writeAutosaveSeconds } from '../core/store/sync';
 
 /**
  * Settings dialog (§9.2) — app preferences. Density (comfortable /
@@ -14,6 +16,7 @@ export function SettingsDialog() {
   const setOpen = useSessionStore((s) => s.setSettingsOpen);
   const density = useSessionStore((s) => s.density);
   const setDensity = useSessionStore((s) => s.setDensity);
+  const [autosave, setAutosave] = useState(readAutosaveSeconds);
 
   if (!open) return null;
 
@@ -64,6 +67,29 @@ export function SettingsDialog() {
           </label>
         ))}
       </fieldset>
+      <label className="mt-4 flex items-center justify-between gap-3 text-sm text-text-secondary">
+        Autosave
+        <select
+          aria-label="Autosave interval"
+          value={autosave}
+          onChange={(event) => {
+            const seconds = Number(event.target.value);
+            writeAutosaveSeconds(seconds);
+            setAutosave(seconds);
+          }}
+          className="rounded-control border border-border-base bg-elevated px-2 py-1 text-sm text-text-primary"
+        >
+          {AUTOSAVE_OPTIONS.map((s) => (
+            <option key={s} value={s}>
+              {s === 0 ? 'Off' : s < 60 ? `Every ${s} seconds` : `Every ${s / 60} minute${s === 60 ? '' : 's'}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-1 text-xs text-text-muted">
+        Unsaved changes are also kept for crash recovery. Projects upgraded from an older format are never autosaved
+        before you save them once.
+      </p>
     </Dialog>
   );
 }

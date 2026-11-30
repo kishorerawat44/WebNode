@@ -1,0 +1,126 @@
+# Implementation Progress — NODEWEB full application mission
+
+Branch `arena/73d2adff-webnode`. Updated 2026-11-30.
+
+**Status meanings:**
+- **TESTED:** implemented, and automated tests exercise it.
+- **IMPLEMENTED:** works, but has no or partial automated coverage.
+- **IN PROGRESS:** partly built.
+- **NOT STARTED:** not built.
+- **BLOCKED:** cannot be done or verified in this environment.
+
+**Verification at the last run:**
+- `vitest run`: 334/334 tests in 32 files pass.
+- `tsc --noEmit`, `eslint .` and `vite build` all pass.
+- **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
+
+## Phase A — Foundation
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Document model v2 + migration v0/v1→v2 | TESTED | `src/core/document/*` | `migration.test.ts` (30), `document.test.ts`, `validate.test.ts` | — |
+| Editor state separate from the document | TESTED | `src/core/store/{session,editor}Store.ts` | `foundation.test.ts`, `shortcuts.test.tsx` | — |
+| Central undo/redo, one step per gesture | TESTED | `src/core/store/documentStore.ts` | `documentStore.test.ts` (25), `history.test.ts`, `foundation.test.ts` | — |
+| New / open / save / save as / close | TESTED | `src/core/files/fileActions.ts`, `src/shell/*` | `Shell.test.tsx`, `src/test/workflows.test.ts` | Tauri dialogs not verified natively |
+| Recent, rename, duplicate, delete | TESTED | `src/workspaces/dashboard/*`, `ProjectNameField.tsx` | `Dashboard.test.tsx`, `Shell.test.tsx`, `foundation.test.ts` | — |
+| Crash recovery, autosave, unsaved-changes guard | TESTED | `src/core/store/sync.ts`, `useCloseGuard` | `foundation.test.ts`, `useCloseGuard.test.tsx`, `Shell.test.tsx` | — |
+| Project package import (.nodeweb.zip) | TESTED | `src/export/projectPackage.ts`, `FileMenu.tsx` | `projectPackage.test.tsx` | — |
+| Toasts and context menus | TESTED | `src/core/store/toastStore.ts`, `src/ui/ContextMenu.tsx` | throughout | — |
+| Resizable panels | NOT STARTED | — | — | Docks have fixed widths |
+| Command palette | NOT STARTED | — | — | — |
+
+## Phase B — Node editor
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Node Lab engine integration (no second system) | TESTED | `src/engine/*` | `engine.test.ts` (20) | — |
+| 37 nodes (28 lab + 9 app), modular files | TESTED | `node-lab/src/nodes/**`, `src/engine/nodes/**` | engine and lab tests | — |
+| Palette with search and categories, drag/move, multi-select, delete, copy/paste, duplicate | TESTED | `src/workspaces/nodeeditor/*` | `NodeEditor.test.tsx` (13) | — |
+| Typed connections with validation, inline params, collapse, comments | TESTED | `graphOps.ts`, `GraphNodeView.tsx`, `CommentNodeView.tsx` | `NodeEditor.test.tsx` | — |
+| Zoom/pan/fit, minimap, shortcuts, context menu, persistence | TESTED | `NodeEditorWorkspace.tsx` | `NodeEditor.test.tsx` (graph save/reload) | Minimap and zoom rendering only smoke-tested in jsdom |
+| Evaluation: topological order, cycles, state, triggers, time, debug values, errors, timing | TESTED | `graphController.ts`, `registry.ts` | `engine.test.ts` | — |
+| Templates | TESTED | `src/engine/templates.ts` | `templates.test.ts` | — |
+
+## Phase C — 3D editor
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| R3F viewport: persp/ortho, orbit, grid, axes, selection highlight | IMPLEMENTED | `src/workspaces/viewport/*` | `scene3d.test.tsx` (toolbar, no-WebGL fallback) | WebGL rendering is not testable in jsdom; verified manually |
+| Gizmos (move/rotate/scale, snapping), duplicate, delete, group, hierarchy | TESTED | `sceneActions.ts`, `src/core/scene/sceneOps.ts` | `scene.test.ts` (15), `scene3d.test.tsx` | Gizmo dragging needs WebGL; the ops are tested |
+| Primitives, text, models | TESTED | `factory.ts`, `sceneGraph.ts` | `scene.test.ts` | — |
+| Materials: colour, metalness, roughness, opacity, emissive, texture, normal map, UV | TESTED | `sceneGraph.ts`, `ObjectProperties.tsx` | `scene.test.ts`, `scene3d.test.tsx`, `workflows.test.ts` | — |
+| Lights (5 types) with shadows | TESTED | `sceneGraph.ts` | `scene.test.ts` | — |
+| Cameras: FOV, near/far, presets, active camera, keyframes | TESTED | `sceneGraph.ts`, `viewportView.ts` | `scene.test.ts`, `Timeline.test.tsx` | — |
+
+## Phase D — Assets
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| PNG, JPG, WebP, SVG, GLB, glTF import via picker and drag and drop | TESTED | `src/core/assets/*` | `assets.test.ts`, `scene3d.test.tsx` | glTF with external files is refused |
+| Library: thumbnails, metadata, search, delete/replace, dedup, size | TESTED | `src/workspaces/assets/*` | `assets.test.ts`, `scene3d.test.tsx` | — |
+| GLB hierarchy and animation clips | TESTED | `sceneGraph.ts`, `assetRuntime.ts` | `scene.test.ts` (clip playback) | Clips are not synced to the timeline |
+
+## Phase E — Timeline
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Ruler, playhead, play/pause/stop, scrub, speed, duration, fps | TESTED | `src/workspaces/timeline/*` | `Timeline.test.tsx` (6) | — |
+| Tracks; keyframe add (button or lane double-click), select, move, delete | TESTED | `timelineActions.ts`, `trackOps.ts` | `Timeline.test.tsx` | — |
+| Easings and loop | TESTED | `src/core/animation/*` | `Timeline.test.tsx` | No curve editor |
+| Animates transform, camera, material, light, visibility, opacity | TESTED | `properties.ts`, `sceneRuntime.ts` | `Timeline.test.tsx`, `scene.test.ts` | Colours only through nodes |
+
+## Phase F — Interactions
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Click, hover, pointer, drag, keyboard, scroll, timer inputs | TESTED | `appInput.ts`, `editorRuntime.ts`, `player.ts` | `engine.test.ts`, `player.test.tsx` | — |
+| click → trigger → random → smooth → rotation | TESTED | templates, engine | `engine.test.ts`, `templates.test.ts` | — |
+| scroll → map range → camera | TESTED | templates, engine | `engine.test.ts`, `player.test.tsx` | — |
+| Play mode in the viewport, simulated scroll, stop/reset | TESTED | `ViewportToolbar.tsx` | `scene3d.test.tsx` | — |
+
+## Phase G — Website builder
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Pages, sections, containers, text, headings, images, buttons, links, nav, cards, 3D sections, video, spacers | TESTED | `src/website/*`, `src/workspaces/canvas/*` | `website.test.tsx` (9) | Video by URL only |
+| Flex/grid, spacing, typography, desktop/tablet/mobile overrides | TESTED | `styleKeys.ts`, `ElementProperties.tsx` | `website.test.tsx` | — |
+| Site theme | TESTED | `SiteThemeSection.tsx` | `website.test.tsx` | `accent` is unused |
+| Drag-and-drop reordering on canvas/outline | NOT STARTED | — | — | Reorder with buttons or Alt+↑/↓ |
+
+## Phase H — Preview
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Preview from real data: desktop, tablet, mobile, full screen | IMPLEMENTED | `src/workspaces/preview/*`, `siteHtml.ts`, `player.ts` | `player.test.tsx`, export tests (same HTML) | The iframe player needs WebGL (not testable in jsdom). The iframe has no `sandbox` attribute |
+
+## Phase I — Export
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Static HTML/CSS/JS + assets + runtime | TESTED | `src/export/*`, `build-tools/runtimeBundle.ts` | `export.test.ts` (the real runtime runs in jsdom), `ExportWorkspace.test.tsx` | No asset optimization. Runtime ≈730 kB minified |
+| Project package and asset package | TESTED | `exportSite.ts` | `export.test.ts`, `projectPackage.test.tsx` | — |
+| Validation: errors, missing assets, warnings, sizes | TESTED | `validateForExport` | `export.test.ts`, `ExportWorkspace.test.tsx` | — |
+| Downloads in Tauri | BLOCKED | `src/core/download.ts` | — | Not verified on Windows |
+
+## Phase J — AI
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Assistant panel, full pipeline from intent to apply | TESTED | `src/ai/assistant.ts`, `src/workspaces/assistant/AssistantPanel.tsx` | `assistant.test.ts` (7), `AssistantPanel.test.tsx` (4) | Add/replace only, no in-place edits |
+| Providers: mock, Ollama, OpenAI-compatible, settings, connection test | TESTED (mock and failure path) | `src/ai/aiSettings.ts`, `ai-lab/src/providers/*` | `assistant.test.ts`, `ai-lab/tests/providers.test.ts` | Real servers not exercised. The desktop CSP blocks remote providers |
+
+## Phase K — QA
+
+| Item | Status | Notes |
+|---|---|---|
+| Unit, component and integration suites | TESTED | 334 tests |
+| Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
+| Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
+| Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |
+| Performance | IMPLEMENTED | Resources are disposed (`SceneGraph.dispose`, tested). GLTFLoader, the assistant and the runtime are lazy. The main chunk is ≈1.2 MB (361 kB gzip), ViewportCanvas is 236 kB and three.js is a shared 365 kB chunk |
+
+## Known bugs and risks
+
+- **Asset bytes:** they live in the webview's IndexedDB. Clearing app data loses them, unless a project package was exported.
+- **Exported sites** need to be served over HTTP; `file://` blocks `fetch` of models.
+- **Effects** (`doc.effects`) are stored but have no UI or runtime.

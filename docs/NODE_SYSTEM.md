@@ -397,3 +397,30 @@ src/engine/nodes/index.ts    # explicit registration list (no auto-discovery mag
 | ND-5 | Input units (§11.7) | Phase 13 |
 | ND-6 | Category id `'d3'` (G1) | Phase 6 |
 | ND-7 | Effect renderer path (Glow/Blur post-processing under TD-003; particles on WebGL2). See `NODE_FACTORY_PROGRESS.md` §4. | Before Phase 14 |
+
+## 12. App integration (implemented, Phase B/F)
+
+The application runs **Node Lab's engine** (`node-lab/`) directly. There is no second node system.
+
+| Piece | File | Role |
+|---|---|---|
+| Lab import point | `src/engine/lab.ts` | The only app import of `node-lab/src/index.ts` |
+| Registry | `src/engine/registry.ts` | `NODEWEB_NODES` = Node Lab's 28 nodes + 9 app nodes (37 in total). Definitions are wrapped only to time `evaluate()` for the debug overlay |
+| App nodes | `src/engine/nodes/**` | `input.objectPointer`, `input.timer`, `logic.toggle`, `animation.timelineTime`, `d3.objectTransform`, and the outputs `output.setProperty`, `setTransform`, `setVisible`, `setColor` |
+| Controller | `src/engine/graphController.ts` | Converts the document graph (`toLabGraph`), steps the lab engine every frame, collects outputs, diagnostics, rejected wires and timings |
+| App inputs | `src/engine/appInput.ts` | Supplies pointer, keyboard, scroll, viewport, object picks and time from the editor (Play mode), Preview or the exported site |
+| Graph editing | `src/engine/graphOps.ts`, `src/workspaces/nodeeditor/` | @xyflow/react UI: palette with search and categories, typed wires through `canConnect`, inline params, collapse, comments, copy/paste, duplicate, minimap, context menu, templates |
+
+**Execution rules:**
+- The graph runs in topological order, and cycles are rejected.
+- Node state persists across frames, and triggers last one frame.
+- Output nodes write **overrides**, which win over timeline values. The document is never mutated by the runtime.
+- In edit mode, node results are shown as debug values but not applied to the scene. Press Play, or use Preview or the export, to see them applied.
+
+**AI:** the AI assistant builds its catalog from this same registry (`src/ai/assistant.ts`, `appCatalog()`), so it can only propose nodes that exist (`docs/AI_ASSISTANT.md`).
+
+**Tests:**
+- `src/engine/engine.test.ts`: workflows 2, 6 and 7 at engine level.
+- `src/engine/templates.test.ts`.
+- The node editor component tests.
+- `src/runtime/player/player.test.tsx`: picking and the runtime in a page.

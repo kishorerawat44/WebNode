@@ -225,6 +225,8 @@ A phase is complete only when **all six** are true:
 
 No phase is started or skipped without this gate. **Never move to a new phase without the user's approval.**
 
+> **Waiver (user decision, 2026-11-30):** for the *NODEWEB Full Application Implementation* mission the user waived gate D7 and the per-phase approval in item 6 above, and authorised implementation in roadmap order on branch `arena/73d2adff-webnode`. Items 1–5 still apply to every feature, nothing is merged to `main` without approval, and native Windows/Tauri verification remains outstanding. See `AGENTS.md` §10 and `docs/IMPLEMENTATION_PROGRESS.md`.
+
 ## 15. Testing Strategy
 
 - **Unit (Vitest):** graph engine (evaluation, dirty-flagging, type rules), serialization round-trips, document model, IR/codegen lowering. The compiler core is the highest-value test target in the project.
@@ -239,3 +241,5 @@ No phase is started or skipped without this gate. **Never move to a new phase wi
 ## 16. Approval Process
 
 Before implementation begins, the user approves the technology stack, MVP scope, phase-gate process, and desktop-first (Tauri) direction. **Phase 1 is approved and closed; Phase 2 design is approved and closed; Phase 3 is authorized. Milestones 3.1 and 3.1R are implemented (3.1R merged); Phase 4.1 planning is approved; Phase 4 implementation begins only after the 3.1R Windows native verification passes and the user authorizes Milestone 4.2.**
+
+**Update 2026-11-30:** the user authorised the *NODEWEB Full Application Implementation* mission with D7 and per-phase gates waived (see §14 note). The 3.1R native verification is still owed and must be done before any release.

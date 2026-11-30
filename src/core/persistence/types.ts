@@ -35,11 +35,11 @@ export interface ProjectSummary {
   /**
    * Content counts read from the document, or null when the stored file
    * could not be read (moved, deleted, corrupt). Labels must match the
-   * document model: scene *objects*, website *sections*, graph *nodes*.
+   * document model: scene *objects*, website *elements* (all pages), graph *nodes*.
    */
   counts: {
     objects: number;
-    sections: number;
+    elements: number;
     nodes: number;
   } | null;
   /** Why the project could not be read, when counts are null. */

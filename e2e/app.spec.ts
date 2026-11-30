@@ -22,7 +22,7 @@ test.describe('NODEWEB application foundation', () => {
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     // The new project opens on the website canvas (empty state).
-    await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');
+    await expect(page.getByTestId('website-canvas')).toBeVisible();
     await expect(page.locator('header').getByText('E2E Project')).toBeVisible();
 
     // Save with Ctrl+S and confirm the success toast.
@@ -36,7 +36,7 @@ test.describe('NODEWEB application foundation', () => {
 
     // Open the project again — the document round-trips through storage.
     await page.getByRole('button', { name: /Open project E2E Project/ }).click();
-    await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');
+    await expect(page.getByTestId('website-canvas')).toBeVisible();
     await expect(page.locator('header').getByText('E2E Project')).toBeVisible();
   });
 

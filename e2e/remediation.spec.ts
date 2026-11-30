@@ -29,7 +29,7 @@ async function createProject(page: Page, name: string) {
   const dialog = page.getByRole('dialog', { name: 'New Project' });
   await dialog.getByLabel('Project name').fill(name);
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');
+  await expect(page.getByTestId('website-canvas')).toBeVisible();
 }
 
 async function rename(page: Page, name: string) {
@@ -172,7 +172,7 @@ test.describe('C/G/I — file lifecycle, history and IndexedDB', () => {
     await page.keyboard.press('Control+o');
     await (await chooser).setFiles({ name: 'Imported.nodeweb.json', mimeType: 'application/json', buffer: Buffer.from(projectFile('Imported Site')) });
     await expect(page.getByText('Opened “Imported Site”')).toBeVisible();
-    await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');
+    await expect(page.getByTestId('website-canvas')).toBeVisible();
     // H — the dangling edge in the file is reported, not fatal.
     await expect(page.getByTestId('validation-panel')).toContainText('Connection “e1” target node “missing” does not exist');
 
@@ -227,7 +227,7 @@ test.describe('E — shortcuts respect focus', () => {
     await expect(input).not.toHaveValue('Keys edited more');
     await input.press('Control+p');
     await expect(input).toBeFocused();
-    await expect(page.getByTestId('workspace-area')).toContainText('Website Canvas');
+    await expect(page.getByTestId('website-canvas')).toBeVisible();
     await input.press('Escape');
     await expect(page.getByRole('button', { name: /Project name: Keys edited/ })).toBeVisible();
 

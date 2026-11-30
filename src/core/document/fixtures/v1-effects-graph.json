@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "id": "doc_graph",
+    "schemaVersion": 1,
+    "name": "Graph",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [],
+    "cameras": [],
+    "lights": [],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": []
+  },
+  "effects": {
+    "instances": [
+      {
+        "id": "fx1",
+        "preset": "particles",
+        "params": {
+          "count": 200,
+          "colors": [
+            "#fff"
+          ]
+        }
+      }
+    ]
+  },
+  "nodeGraph": {
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "input.time",
+        "category": "input",
+        "params": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "collapsed": false
+      },
+      {
+        "id": "n2",
+        "type": "math.math",
+        "category": "logic",
+        "params": {
+          "op": "sin"
+        },
+        "position": {
+          "x": 200,
+          "y": 0
+        },
+        "collapsed": true
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "n1",
+        "sourcePort": "time",
+        "target": "n2",
+        "targetPort": "a"
+      }
+    ]
+  }
+}

@@ -255,3 +255,30 @@ Decisions that are deferred, pending, or to be confirmed in their owning phase. 
 | 11 | **Animation runtime (was "GSAP usage")** | **Decided — approved by user 2026-11-30** | GSAP 3.13+ is free incl. commercial use, but the official Standard "No Charge" GSAP License (gsap.com/community/standard-license/) **prohibits use in tools that let users build visual animations without code that compete with Webflow's visual animation building capabilities, without prior written consent** — which plausibly describes NODEWEB's in-tool animation system. GSAP **inside exported websites** is a permitted use. | **Resolved: Path A — custom animation runtime** (Web Animations API + rAF + scroll/pointer hooks), used by both editor preview and exports. GSAP excluded from the stack. Phase 11/12 build the runtime from scratch; MVP animation scope bounded accordingly (`PHASE1_RESEARCH_REPORT.md` §8). |
 
 **If an implementation task encounters an undocumented decision, it stops and asks the user** rather than inventing one (`AGENTS.md` §3, SKILL guardrails).
+
+## 11. Implementation map (as built, 2026-11-30)
+
+The three layers are kept separate:
+
+| Layer | Where | Notes |
+|---|---|---|
+| **Project document** | `src/core/document/` | Serializable, schema v2, migrations, validation (`docs/PROJECT_FORMAT.md`) |
+| **Editor state** | `src/core/store/` | `documentStore` (document, undo/redo, save state), `sessionStore` (selection, workspace, docks), `editorStore` (tool, time, playback, breakpoint, view) |
+| **Runtime** | `src/runtime/`, `src/engine/` | `SceneRuntime` (timeline + node graph → overrides), `SceneGraph` (document → Three.js, overrides, dispose), `Player` (page runtime), `editorRuntime` |
+
+| Module | Path |
+|---|---|
+| Shell, docks, menus, dialogs | `src/shell/`, `src/ui/` |
+| Workspaces | `src/workspaces/{dashboard,canvas,viewport,nodeeditor,timeline,assets,preview,export,assistant,outline,properties}` |
+| Scene ops | `src/core/scene/` |
+| Animation | `src/core/animation/` |
+| Assets | `src/core/assets/`, `src/runtime/assets/` |
+| Website | `src/website/` |
+| Node engine | `src/engine/` (on Node Lab, `docs/NODE_SYSTEM.md` §12) |
+| Export | `src/export/`, `build-tools/runtimeBundle.ts` |
+| AI | `src/ai/` (on AI Lab, `docs/AI_ASSISTANT.md`) |
+| Persistence | `src/core/persistence/` (Tauri `src-tauri/src/projects.rs` / IndexedDB) |
+
+**Deviation from §2 and §5 (recorded, not hidden).** There is no IR compiler or codegen yet. Export embeds the document as JSON and ships a runtime bundle that interprets it with the same code the editor uses. Parity therefore comes from shared code. A compiled IR remains a future option (`docs/EXPORT_SYSTEM.md` §10).
+
+**Undo.** Every document change goes through `documentStore.updateDocument` (one step), or `beginEdit`/`previewEdit`/`commitEdit` for gestures (one step per drag). This covers templates and AI apply as well.

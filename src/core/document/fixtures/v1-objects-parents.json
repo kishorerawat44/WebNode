@@ -1,0 +1,153 @@
+{
+  "meta": {
+    "id": "doc_objects",
+    "schemaVersion": 1,
+    "name": "Objects",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [
+      {
+        "id": "g1",
+        "type": "group",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {}
+      },
+      {
+        "id": "p1",
+        "type": "primitive",
+        "position": {
+          "x": 1,
+          "y": 2,
+          "z": 3
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": "g1",
+        "params": {
+          "geometry": "sphere",
+          "color": "#ff0000"
+        }
+      },
+      {
+        "id": "p2",
+        "type": "primitive",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": "p1",
+        "params": {
+          "shape": "torus"
+        }
+      },
+      {
+        "id": "m1",
+        "type": "model",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {
+          "assetId": "a1"
+        }
+      },
+      {
+        "id": "x1",
+        "type": "primitive",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {
+          "geometry": "hexagon"
+        }
+      }
+    ],
+    "cameras": [],
+    "lights": [],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": []
+  },
+  "effects": {
+    "instances": []
+  },
+  "nodeGraph": {
+    "nodes": [],
+    "edges": []
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "id": "doc_tracks",
+    "schemaVersion": 1,
+    "name": "Tracks",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [
+      {
+        "id": "p1",
+        "type": "primitive",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {}
+      }
+    ],
+    "cameras": [
+      {
+        "id": "cam1",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "fov": 50,
+        "near": 0.1,
+        "far": 100,
+        "active": false
+      }
+    ],
+    "lights": [],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": [
+      {
+        "id": "t1",
+        "targetId": "p1",
+        "property": "position.x",
+        "visible": true,
+        "locked": false,
+        "keyframes": [
+          {
+            "id": "k1",
+            "time": 0,
+            "value": 0,
+            "interpolation": "linear"
+          },
+          {
+            "id": "k2",
+            "time": 7.5,
+            "value": 4,
+            "interpolation": "ease-in-out"
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "targetId": "cam1",
+        "property": "fov",
+        "visible": false,
+        "locked": true,
+        "keyframes": [
+          {
+            "id": "k3",
+            "time": 1,
+            "value": 40,
+            "interpolation": "ease-out"
+          }
+        ]
+      }
+    ]
+  },
+  "effects": {
+    "instances": []
+  },
+  "nodeGraph": {
+    "nodes": [],
+    "edges": []
+  }
+}

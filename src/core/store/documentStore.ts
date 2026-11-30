@@ -28,6 +28,11 @@ import type { ProjectRef } from '../persistence/types';
 import { createEmptyProject } from '../document/factory';
 import type { ProjectDocument } from '../document/types';
 import { DocumentHistory } from '../history/history';
+import { useToastStore } from './toastStore';
+
+/** Shown once when a project written by an older NODEWEB is opened (§8.3). */
+export const UPGRADE_NOTICE =
+  'This project was upgraded to format v2. Saving writes format v2; older NODEWEB versions cannot open it.';
 
 /** Outcome of a file operation. */
 export type FileOpResult = 'ok' | 'cancelled' | 'failed' | 'unavailable';
@@ -42,8 +47,22 @@ const history = new DocumentHistory();
  * the serialized document without the volatile `meta.updatedAt`.
  */
 export function documentContentKey(doc: ProjectDocument): string {
-  return JSON.stringify({ ...doc, meta: { ...doc.meta, updatedAt: 0 } });
+  const { migratedFrom: _migrated, ...meta } = doc.meta;
+  return JSON.stringify({ ...doc, meta: { ...meta, updatedAt: 0 } });
 }
+
+/** The document as written to disk: the transient migration marker is dropped. */
+function forDisk(doc: ProjectDocument, updatedAt: number): ProjectDocument {
+  const { migratedFrom: _migrated, ...meta } = doc.meta;
+  return { ...doc, meta: { ...meta, updatedAt } };
+}
+
+/** An in-progress gesture edit (drag, scrub, slider): one undo step on commit. */
+interface Gesture {
+  base: ProjectDocument;
+  label: string;
+}
+let gesture: Gesture | null = null;
 
 function cloneDocument(doc: ProjectDocument): ProjectDocument {
   return JSON.parse(JSON.stringify(doc)) as ProjectDocument;
@@ -90,6 +109,17 @@ interface DocumentStoreState {
   closeProject: () => void;
   /** Apply an undoable edit. No-op edits create no history entry. */
   updateDocument: (mutator: (doc: ProjectDocument) => void) => void;
+  /**
+   * Gesture edits (TD-021 rule 2): `beginEdit` → any number of
+   * `previewEdit` (live, no history) → `commitEdit` (exactly one undo
+   * step, none if nothing changed) or `cancelEdit` (restores the start).
+   */
+  beginEdit: (label: string) => void;
+  previewEdit: (mutator: (doc: ProjectDocument) => void) => void;
+  commitEdit: () => void;
+  cancelEdit: () => void;
+  /** Replace the whole document as one undoable edit (recovery, AI apply). */
+  replaceDocument: (doc: ProjectDocument) => void;
   /** Rename the current project (an undoable edit). */
   setProjectName: (name: string) => void;
   undo: () => void;
@@ -108,6 +138,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
 
   /** Install a freshly loaded/created document with clean history. */
   const loadDocument = (doc: ProjectDocument, ref: ProjectRef) => {
+    gesture = null;
     history.reset(doc);
     set({
       document: doc,
@@ -118,6 +149,12 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
       savedKey: documentContentKey(doc),
       ...historyFlags(),
     });
+    if (doc.meta.migratedFrom !== undefined) useToastStore.getState().push('info', UPGRADE_NOTICE);
+  };
+
+  /** Commit a gesture left open (e.g. a save during a drag). */
+  const finishGesture = () => {
+    if (gesture) get().commitEdit();
   };
 
   const fail = (error: unknown): FileOpResult => {
@@ -187,7 +224,8 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
       if (!document || !projectRef || busy) return 'unavailable';
       set({ busy: 'saving', loadError: null });
       try {
-        const saved: ProjectDocument = { ...document, meta: { ...document.meta, updatedAt: Date.now() } };
+        finishGesture();
+        const saved = forDisk(document, Date.now());
         await getBackend().saveProject(projectRef, saved);
         const savedKey = documentContentKey(saved);
         const current = get().document;
@@ -215,8 +253,8 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
           return 'cancelled';
         }
         const newName = ref.name.trim() || document.meta.name;
-        const named = withName(document, newName);
-        const saved: ProjectDocument = { ...named, meta: { ...named.meta, updatedAt: Date.now() } };
+        finishGesture();
+        const saved = forDisk(withName(document, newName), Date.now());
         await backend.saveProject(ref, saved);
 
         // The new identity applies to the whole history; no entry is added,
@@ -241,6 +279,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
     },
 
     closeProject() {
+      gesture = null;
       const doc = get().document;
       if (doc) history.reset(doc);
       set({
@@ -255,6 +294,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
     },
 
     updateDocument(mutator) {
+      finishGesture();
       const { document, savedKey } = get();
       if (!document) return;
       const next = cloneDocument(document);
@@ -265,6 +305,57 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
       set({ document: next, dirty: isDirty(next, savedKey), ...historyFlags() });
     },
 
+    beginEdit(label) {
+      const { document } = get();
+      if (!document) return;
+      finishGesture();
+      gesture = { base: document, label };
+    },
+
+    previewEdit(mutator) {
+      const { document, savedKey } = get();
+      if (!document) return;
+      if (!gesture) {
+        get().updateDocument(mutator);
+        return;
+      }
+      const next = cloneDocument(document);
+      mutator(next);
+      set({ document: next, dirty: isDirty(next, savedKey) });
+    },
+
+    commitEdit() {
+      const current = gesture;
+      gesture = null;
+      const { document, savedKey } = get();
+      if (!current || !document) return;
+      if (documentContentKey(document) === documentContentKey(current.base)) {
+        set({ document: current.base, dirty: isDirty(current.base, savedKey) });
+        return;
+      }
+      const next = { ...document, meta: { ...document.meta, updatedAt: Date.now() } };
+      history.push(current.base);
+      set({ document: next, dirty: isDirty(next, savedKey), ...historyFlags() });
+    },
+
+    cancelEdit() {
+      const current = gesture;
+      gesture = null;
+      if (current) set({ document: current.base, dirty: isDirty(current.base, get().savedKey) });
+    },
+
+    replaceDocument(doc) {
+      get().updateDocument((draft) => {
+        const id = draft.meta.id;
+        const replacement = cloneDocument(doc);
+        for (const key of Object.keys(draft) as (keyof ProjectDocument)[]) {
+          (draft as unknown as Record<string, unknown>)[key] = replacement[key];
+        }
+        // Identity (id) is kept: replacing content never re-identifies a project.
+        draft.meta.id = id;
+      });
+    },
+
     setProjectName(name) {
       get().updateDocument((doc) => {
         doc.meta.name = name;
@@ -272,6 +363,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
     },
 
     undo() {
+      finishGesture();
       const { document, savedKey } = get();
       if (!document) return;
       const previous = history.undo(document);
@@ -279,6 +371,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
     },
 
     redo() {
+      finishGesture();
       const { document, savedKey } = get();
       if (!document) return;
       const next = history.redo(document);
@@ -293,6 +386,7 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
 
 /** Test hook: reset the store and its history to the initial state. */
 export function resetDocumentStoreForTests(): void {
+  gesture = null;
   history.reset(createEmptyProject('reset'));
   useDocumentStore.setState({
     document: null,

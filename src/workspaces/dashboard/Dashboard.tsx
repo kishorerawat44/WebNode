@@ -5,7 +5,14 @@ import { useToastStore } from '../../core/store/toastStore';
 import { getBackend } from '../../core/persistence/backend';
 import { toPersistenceError } from '../../core/persistence/errors';
 import type { ProjectSummary } from '../../core/persistence/types';
-import { openProjectFromFile, openStoredProject, requestNewProject } from '../../core/files/fileActions';
+import {
+  duplicateStoredProject,
+  openProjectFromFile,
+  openStoredProject,
+  recoverProject,
+  requestNewProject,
+} from '../../core/files/fileActions';
+import { clearRecovery, readRecovery, type RecoverySnapshot } from '../../core/store/sync';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
@@ -28,6 +35,7 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [removeTarget, setRemoveTarget] = useState<ProjectSummary | null>(null);
+  const [recovery, setRecovery] = useState<RecoverySnapshot | null>(() => readRecovery());
 
   const openRef = useDocumentStore((s) => s.projectRef);
   const busy = useDocumentStore((s) => s.busy !== null);
@@ -75,6 +83,18 @@ export function Dashboard() {
     await refresh();
   }
 
+  async function handleDuplicate(project: ProjectSummary) {
+    const result = await duplicateStoredProject({ id: project.id, name: project.name, path: project.path });
+    if (result === 'ok') await refresh();
+  }
+
+  async function handleRecover(snapshot: RecoverySnapshot) {
+    const result = await recoverProject(snapshot);
+    if (result === 'ok' || result === 'failed') setRecovery(readRecovery());
+  }
+
+  // Recovery is only offered for a project that is not the one open right now.
+  const showRecovery = recovery !== null && openRef?.id !== recovery.ref.id;
   const isForget = backend.removal === 'forget';
   const storageNotice = backend.storageNotice?.() ?? null;
 
@@ -104,6 +124,32 @@ export function Dashboard() {
           </Button>
         </div>
       </div>
+
+      {showRecovery && recovery && (
+        <div
+          role="alert"
+          data-testid="recovery-banner"
+          className="flex flex-wrap items-center gap-3 border-b border-border-base bg-accent-soft px-6 py-2 text-sm"
+        >
+          <span className="text-text-primary">
+            Unsaved changes to “{recovery.ref.name}” from {new Date(recovery.savedAt).toLocaleString()} can be recovered.
+          </span>
+          <div className="ml-auto flex gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                clearRecovery();
+                setRecovery(null);
+              }}
+            >
+              Discard
+            </Button>
+            <Button variant="primary" onClick={() => void handleRecover(recovery)} disabled={busy}>
+              Recover
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-6">
@@ -170,6 +216,7 @@ export function Dashboard() {
                     isOpen={openRef?.id === project.id}
                     onOpen={(p) => void openStoredProject({ id: p.id, name: p.name, path: p.path })}
                     onRemove={setRemoveTarget}
+                    onDuplicate={(p) => void handleDuplicate(p)}
                   />
                 ))}
               </div>

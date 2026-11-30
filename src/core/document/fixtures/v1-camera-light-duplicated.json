@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "id": "doc_cam",
+    "schemaVersion": 1,
+    "name": "Cameras",
+    "createdAt": 1764500000000,
+    "updatedAt": 1764500100000,
+    "createdBy": "NODEWEB"
+  },
+  "website": {
+    "sections": []
+  },
+  "scene": {
+    "objects": [
+      {
+        "id": "cam1",
+        "type": "camera",
+        "position": {
+          "x": 0,
+          "y": 1,
+          "z": 5
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {}
+      },
+      {
+        "id": "l1",
+        "type": "light",
+        "position": {
+          "x": 2,
+          "y": 2,
+          "z": 2
+        },
+        "rotation": {
+          "x": 0.1,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "scale": {
+          "x": 1,
+          "y": 2,
+          "z": 1
+        },
+        "visible": true,
+        "parent": null,
+        "params": {}
+      }
+    ],
+    "cameras": [
+      {
+        "id": "cam1",
+        "position": {
+          "x": 0,
+          "y": 1,
+          "z": 5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "fov": 35,
+        "near": 0.5,
+        "far": 500,
+        "active": true
+      },
+      {
+        "id": "cam2",
+        "position": {
+          "x": 9,
+          "y": 9,
+          "z": 9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "fov": 70,
+        "near": 0.1,
+        "far": 100,
+        "active": false
+      }
+    ],
+    "lights": [
+      {
+        "id": "l1",
+        "type": "spot",
+        "position": {
+          "x": 2,
+          "y": 2,
+          "z": 2
+        },
+        "color": "#ffeeaa",
+        "intensity": 3,
+        "castShadow": true
+      },
+      {
+        "id": "l2",
+        "type": "hemisphere",
+        "position": {
+          "x": 0,
+          "y": 10,
+          "z": 0
+        },
+        "color": "#aabbff",
+        "intensity": 0.5,
+        "castShadow": false
+      }
+    ],
+    "environment": {
+      "preset": "studio",
+      "exposure": 1,
+      "toneMapping": "aces"
+    }
+  },
+  "animations": {
+    "tracks": []
+  },
+  "effects": {
+    "instances": []
+  },
+  "nodeGraph": {
+    "nodes": [],
+    "edges": []
+  }
+}

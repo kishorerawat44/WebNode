@@ -1,4 +1,4 @@
-import { AlertTriangle, Folder, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, Folder, Trash2, X } from 'lucide-react';
 import type { ProjectRemoval, ProjectSummary } from '../../core/persistence/types';
 import { cn } from '../../ui/cn';
 
@@ -10,6 +10,7 @@ interface ProjectCardProps {
   isOpen: boolean;
   onOpen: (project: ProjectSummary) => void;
   onRemove: (project: ProjectSummary) => void;
+  onDuplicate?: (project: ProjectSummary) => void;
 }
 
 function plural(count: number, noun: string): string {
@@ -18,11 +19,11 @@ function plural(count: number, noun: string): string {
 
 /**
  * Project card (§5.1): name, modified date, content counts (scene objects,
- * website sections, graph nodes — the real document collections), and the
+ * website elements, graph nodes — the real document collections), and the
  * file location on desktop. Unreadable projects stay listed with the
  * reason, so the user can see what happened and remove the entry.
  */
-export function ProjectCard({ project, removal, isOpen, onOpen, onRemove }: ProjectCardProps) {
+export function ProjectCard({ project, removal, isOpen, onOpen, onRemove, onDuplicate }: ProjectCardProps) {
   const modified =
     project.modified > 0
       ? new Date(project.modified).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -55,7 +56,7 @@ export function ProjectCard({ project, removal, isOpen, onOpen, onRemove }: Proj
         <p className="mt-0.5 text-xs text-text-muted">Modified {modified}</p>
         {project.counts ? (
           <p className="mt-1 font-numeric text-xs text-text-secondary" data-testid="project-counts">
-            {plural(project.counts.objects, 'object')} · {plural(project.counts.sections, 'section')} ·{' '}
+            {plural(project.counts.objects, 'object')} · {plural(project.counts.elements, 'element')} ·{' '}
             {plural(project.counts.nodes, 'node')}
           </p>
         ) : (
@@ -82,6 +83,17 @@ export function ProjectCard({ project, removal, isOpen, onOpen, onRemove }: Proj
         >
           Open
         </button>
+        {onDuplicate && project.counts && (
+          <button
+            type="button"
+            onClick={() => onDuplicate(project)}
+            aria-label={`Duplicate project ${project.name}`}
+            title="Duplicate"
+            className="rounded-control p-1 text-text-muted hover:bg-hover hover:text-text-primary"
+          >
+            <Copy size={14} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onRemove(project)}

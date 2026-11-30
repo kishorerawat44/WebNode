@@ -19,6 +19,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ProjectDocument } from '../document/types';
 import { deserializeDocument, serializeDocument } from '../document/serialize';
+import { countElements } from '../document/queries';
 import { PersistenceError, toPersistenceError } from './errors';
 import { projectNameFromPath, suggestedFileName } from './paths';
 import type { ProjectRef, ProjectSummary, StorageBackend } from './types';
@@ -100,7 +101,7 @@ export const tauriBackend: StorageBackend = {
           modified: entry.modified,
           counts: {
             objects: doc.scene.objects.length,
-            sections: doc.website.sections.length,
+            elements: countElements(doc),
             nodes: doc.nodeGraph.nodes.length,
           },
         });
