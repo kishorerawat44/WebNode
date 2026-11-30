@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+
+/*
+ * NODEWEB design system — Phase 2 approved tokens (docs/UI_UX_DESIGN.md §3).
+ * Dark studio theme. Tokens are the single source of visual truth;
+ * components consume these utilities only (no parallel visual style).
+ */
+@theme inline {
+  /* Colors — surfaces */
+  --color-canvas: #0d0e12; /* bg-canvas — app background (deepest) */
+  --color-panel: #15171e; /* bg-panel — panels, docks, top bar */
+  --color-elevated: #1c1f28; /* bg-elevated — cards, nodes, inputs, toolbars */
+  --color-hover: #262a35; /* bg-hover — hover surfaces */
+  --color-active: #2f3441; /* bg-active — active/selected surfaces */
+
+  /* Colors — borders */
+  --color-border-base: #2a2e3a; /* border — panel/input borders */
+  --color-border-strong: #3a4152; /* border-strong — selected borders, dividers */
+
+  /* Colors — text */
+  --color-text-primary: #e8eaf0; /* text-primary */
+  --color-text-secondary: #a7adba; /* text-secondary, labels */
+  --color-text-muted: #6e7585; /* text-muted, placeholders, disabled */
+
+  /* Colors — accent & states */
+  --color-accent: #22d3ee; /* accent (primary, cyan) */
+  --color-accent-press: #0ea5b7; /* accent-press */
+  --color-accent-soft: rgba(34, 211, 238, 0.14); /* accent-soft */
+  --color-success: #34d399; /* success states, valid connections */
+  --color-warning: #fbbf24; /* warnings, pending states */
+  --color-danger: #f87171; /* errors, delete, invalid connections */
+
+  /* Node category colors (UI_UX_DESIGN.md §3.1) */
+  --color-cat-input: #22d3ee; /* Input — cyan */
+  --color-cat-d3: #8b9cff; /* 3D — violet */
+  --color-cat-animation: #fbbf24; /* Animation — amber */
+  --color-cat-effects: #f472b6; /* Effects — pink */
+  --color-cat-logic: #34d399; /* Logic — green */
+  --color-cat-output: #fb923c; /* Output — orange */
+
+  /* Typography (UI_UX_DESIGN.md §3.2) */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Spacing scale: 4pt grid (4/8/12/16/24/32/48/64) */
+  --spacing-xs: 0.25rem; /* 4 */
+  --spacing-sm: 0.5rem; /* 8 */
+  --spacing-md: 0.75rem; /* 12 */
+  --spacing-lg: 1rem; /* 16 */
+  --spacing-xl: 1.5rem; /* 24 */
+  --spacing-2xl: 2rem; /* 32 */
+  --spacing-3xl: 3rem; /* 48 */
+  --spacing-4xl: 4rem; /* 64 */
+
+  /* Radius (§3.3) */
+  --radius-control: 0.25rem; /* 4px — inputs, buttons */
+  --radius-panel: 0.375rem; /* 6px — cards, panels */
+  --radius-overlay: 0.5rem; /* 8px — dialogs, nodes */
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* Focus ring: accent on every focusable element (§14 accessibility) */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Numeric/timecode/coordinate text uses the numeric face (§3.2) */
+  .font-numeric {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Scrollbars: slim, dark-consistent */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-panel);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: 8px;
+    border: 2px solid var(--color-panel);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-hover);
+  }
+}

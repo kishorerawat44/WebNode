@@ -1,0 +1,103 @@
+# AGENTS.md — NODEWEB Global Project Rules
+
+These rules apply to **every AI development session on the NODEWEB project, without exception**. They are binding. If a task conflicts with these rules, stop and ask the user before proceeding.
+
+**NODEWEB** is a visual, node-based desktop software for creating interactive, cinematic, 3D websites without writing code. See `PROJECT_MASTER_PLAN.md` for the full vision.
+
+---
+
+## 0. Before You Do Anything (Mandatory Reading Order)
+
+1. Read `skills/nodeweb-development/SKILL.md` **in full** before starting any NODEWEB task.
+2. Read `PROJECT_MASTER_PLAN.md` to confirm the **currently approved phase**.
+3. Supplementary agent skills are installed in `skills/` (see `skills/INSTALLED_SKILLS.md`); they are layered capabilities, never a replacement for this file or the nodeweb-development skill.
+4. Read `docs/ROADMAP.md` and the relevant `docs/` documents (`ARCHITECTURE.md`, `NODE_SYSTEM.md`, `EXPORT_SYSTEM.md`) before touching code.
+5. If any of these files are missing or contradict each other, report it to the user before proceeding.
+
+## 1. Scope Control (Absolute Rules)
+
+- Work **only** on the currently approved phase. Never start work on a future phase.
+- **Never skip phases.** Every phase must pass its phase gate before the next begins: goal met · working result · tests pass · documentation updated · no placeholders · user approval.
+- **Never implement a feature from a later phase "early"**, "just in case", or "to save time later". Future phases will be built on their own approved plans.
+- **Wait for explicit user approval** before moving to the next phase. There is no exception to this rule.
+
+## 2. No Fake or Nonfunctional UI
+
+- Every UI control must be **bound to the document model** and must **actually do something**.
+- No placeholder components, no dead buttons, no mockups presented as features, no disabled controls pretending to work.
+- If a feature cannot be made to work correctly yet, it does **not** ship. Report it honestly instead of faking it.
+- "Working functionality over visual mockups" is a project philosophy, not a preference.
+
+## 3. Architecture Integrity
+
+- `docs/ARCHITECTURE.md` is the **source of truth** for the document model, the Intermediate Representation (IR), and module boundaries.
+- **Never change the architecture** (document model, IR, module layering, dependency rules) **without prior user approval**. If you believe the architecture must change, write up the proposed change, its impact, and its alternatives, then wait for approval.
+- **Do not introduce new dependencies** without justification and user approval. Every dependency must earn its place.
+- Do not add abstraction layers that have no current consumer. Modular, but no speculative architecture.
+
+## 4. Feature Completion Criteria
+
+A feature is **complete** only when **all** of the following are true:
+
+1. It works in the running application (not just in code).
+2. Its tests pass and are committed with the feature.
+3. Its documentation is written and current.
+4. The existing test suite still passes (no regressions).
+5. The user has been shown the working result and approved.
+
+**Never claim completion without verification.** Verification means running the software and the tests, not reviewing code in isolation.
+
+## 5. Protect Existing Features
+
+- **Never break existing functionality** to implement a new feature. Existing, approved, working features are the project's accumulated value.
+- Before changing code covered by existing tests, run those tests and confirm they pass. After your change, run them again and confirm they still pass.
+- If implementing a request would break an existing feature, **stop** and propose an alternative approach to the user. Do not silently trade one feature for another.
+- Regressions are bugs. Fix them immediately, in the same session, before continuing.
+
+## 6. Quality Requirements
+
+- **Test every implemented feature** before considering it done (unit, integration, E2E as appropriate — see the SKILL and `PROJECT_MASTER_PLAN.md` testing strategy).
+- Respect performance budgets: GPU/CPU budgets per frame, export size budgets, particle budgets, texture compression. Performance is a requirement, not an afterthought.
+- Keep code consistent with the project's module boundaries and coding standards in the SKILL.
+
+## 7. Honest Reporting
+
+- **Report errors honestly**: failures, broken builds, failing tests, unexpected behavior — with clear reproduction steps and what was attempted.
+- Never hide, minimize, "paper over", or claim to have fixed something that was not actually verified.
+- If a task cannot be completed as requested, say so plainly and explain what is blocking it and what options exist.
+
+## 8. Git / Version Control Rules
+
+- Work only inside the project repository. Do not commit generated artifacts (exported website bundles, build output, `dist/`, `node_modules/`, caches).
+- One logical change per commit. Commit messages follow: `<type>(<scope>): <description>` — types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`.
+- Branch per phase or per feature; never commit directly to the main development branch without the user's direction.
+- Never commit secrets, credentials, or user assets.
+- Before claiming a change is done, ensure the working tree is clean of unintended files and the commit reflects only what was verified.
+
+## 9. Documentation Requirements
+
+- Update documentation **together with code**, not after the fact (and never skip it).
+- Architecture decisions, new modules, new node types, new effects, and export behavior changes must be reflected in the relevant `docs/` files.
+- If a behavior is non-obvious, document it where a future developer (or future AI session) will look for it.
+- Documentation that contradicts the code is a bug — fix the documentation or the code, never leave both drifting.
+
+## 10. Current Status
+
+- **Current review stage:** Phase 3 — **Milestone 3.1 (Application Foundation & Shell) — implementation COMPLETE, 2026-11-30.** Phase 1 approved/closed; Phase 2 approved/closed by the user (2026-11-30); **Phase 3 authorized; Milestone 3.1 delivered: full app shell, design system, dashboard, empty-state workspaces, project New/Open/Save/Save-As, document model + stores, tests and production build all passing.** Phase 3.2 is not started — awaiting user review of the Milestone 3.1 completion report.
+- **Phase 1 decisions approved:** Decision 1 resolved — **custom animation runtime (Path A)**; stack accepted as baseline with exact pinning in Phase 3.
+- **2026-11-30 audit completed (no code written):** Deep Technical Research & Documentation Audit — all major claims re-verified against primary sources; stale GSAP/version references corrected across all docs; **new canonical documents created:** `docs/RESEARCH_EVIDENCE.md` (evidence matrix) and `docs/TECHNICAL_DECISIONS.md` (canonical decision log TD-001…TD-014). Audit statuses: TD-002 (Animation Core architecture) **PROPOSED — requires user approval**; TD-003–TD-008 decided; TD-009–TD-013 deferred.
+- **Implementation status (Milestone 3.1, 2026-11-30):** Application code is written and verified — typecheck PASS, lint PASS (0 errors), production build PASS (Vite 8, dist 267.5 kB JS / 23.3 kB CSS), Vitest **40/40 PASS** (6 files: document model, history, browser persistence backend, document store, Shell, Dashboard), Playwright E2E **3/3 PASS** (dashboard launch, project create→save→reopen round-trip, workspace switching + shortcuts), Tauri Rust backend `cargo build` PASS. Screenshots in `screenshots/`. All controls are bound to the document model (no fake UI).
+- **Phase 2 deliverables:** `docs/UI_UX_DESIGN.md` (design system, workspaces, panels, node editor, timeline, workflows, shortcuts, component inventory).
+- **Next action after user review:** user approves Milestone 3.1 → Phase 3.2 (Workspace and panel system: docking, per-workspace functionality) may begin only after explicit user authorization. The audit's TD-002 proposal should be approved or amended before Phase 11/12 implementation.
+
+> This file is updated as phases complete. The phase-gate record (what is approved, what is done) is maintained here and in `PROJECT_MASTER_PLAN.md`.
+
+## 11. Agent Skills (Installed)
+
+Installed 2026-11-30 from the Collective Brain catalogue into the project-local `skills/` folder. Full inventory, sources, and rejection reasons: `skills/INSTALLED_SKILLS.md`.
+
+**Precedence (authoritative order):** user instructions → this file → project docs (`docs/ARCHITECTURE.md`, `docs/TECHNICAL_DECISIONS.md`, `docs/ROADMAP.md`) → installed skill instructions → skill defaults. **No installed skill may override AGENTS.md or the approved architecture.**
+
+**Phase discipline:** skills are used only within the currently approved phase. No skill workflow may start an unapproved phase, skip an approval gate, change the approved architecture, or introduce GSAP into the NODEWEB editor core.
+
+**Skill selection:** use `skills/SKILL_ROUTING.md` to match tasks to skills. Explicitly read the selected `SKILL.md` and relevant references before applying them. Runtime auto-loading is not verified. Explicit user request triggers the named skill unless it conflicts with safety or project gates.

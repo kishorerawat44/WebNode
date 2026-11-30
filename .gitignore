@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-ssr/
+build/
+target/
+screenshots/
+test-results/
+playwright-report/
+*.local
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo

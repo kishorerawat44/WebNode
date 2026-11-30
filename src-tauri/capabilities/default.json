@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main NODEWEB window: filesystem access for project files (user-chosen via native dialogs). Native dialogs are app commands (rfd-based) and need no plugin permission.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "fs:default",
+    "fs:allow-exists",
+    "fs:allow-mkdir",
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
+    "fs:allow-remove",
+    "fs:allow-read-dir",
+    "fs:scope"
+  ],
+  "fs": {
+    "scope": {
+      "allow": ["all:**"]
+    }
+  }
+}

@@ -1,0 +1,191 @@
+# TECHNICAL_DECISIONS.md — NodeWeb Canonical Technical Decision Log
+
+**Purpose:** ONE canonical location for every major technical decision. Other documentation references these decisions by ID rather than inventing different versions.
+**Companion:** `RESEARCH_EVIDENCE.md` holds the evidence (claims, sources, confidence) behind each decision.
+**Status values:** USER-APPROVED (explicit user approval recorded) · BASELINE (research-backed implementation direction accepted for planning; final exact versions/configuration may be pinned in its owning phase) · PROPOSED (recommendation, not approved; requires explicit approval before implementation) · REJECTED (considered and rejected — historical record) · DEFERRED (postponed to a phase). Do not treat PROPOSED or BASELINE as permission to change architecture; follow `AGENTS.md` approval gates.
+**Last audit:** 2026-11-30.
+
+## How to use this file
+
+- Implementation or documentation work must reference the decision ID (e.g., "per TD-001").
+- If a new architectural decision is needed, add it here first, then reference it from the docs.
+- Rejected decisions stay here (marked REJECTED) so history is not lost.
+
+---
+
+## TD-001 — Animation runtime: custom engine instead of GSAP
+
+- **Problem:** NODEWEB needs a full animation system (DOM, 3D, camera, materials, particles, shader uniforms, effects, scroll/mouse-driven, timeline/keyframes/easing/loops/sequences). GSAP was the original candidate.
+- **Options investigated:** (A) GSAP as the animation engine; (B) custom animation runtime on Web Animations API + requestAnimationFrame + scroll/pointer hooks.
+- **Evidence:** `RESEARCH_EVIDENCE.md` B1–B5. Official Standard "No Charge" GSAP License (gsap.com/community/standard-license/, opened and quoted) prohibits use "in tools that allow users to build visual animations without code that… competes with Webflow's visual animation building capabilities" without prior written consent — which describes NODEWEB's in-tool animation system. GSAP inside exported websites is a permitted use.
+- **Pros/cons:**
+  - *GSAP:* mature, deep feature set; **but** legally restricted for in-tool use without written consent; proprietary license Webflow may amend; parity would depend on a restricted library.
+  - *Custom runtime:* zero license risk; full control; same runtime in editor and export preserves parity; **but** significant Phase 11/12 build effort (timeline, keyframes, easing, scroll/mouse hooks, sequencing).
+- **Decision:** **Path A — custom animation runtime** (Web Animations API + rAF + scroll/pointer hooks), used identically in editor preview and exported websites. **GSAP excluded from the stack entirely.**
+- **Reason:** The license restriction applies to NODEWEB's in-tool use; the custom runtime eliminates the legal risk while preserving the project's one-runtime/two-host parity principle.
+- **Consequences:** Phase 11/12 effort increases; MVP animation scope is bounded (keyframe + scroll/mouse-driven animation, basic easing/loop; sequencing/delay/sequence nodes defer to the first runtime iteration). No GSAP anywhere in the product — docs updated accordingly.
+- **Date:** 2026-11-30 (investigated Phase 1; **approved by user 2026-11-30**).
+- **Status:** **USER-APPROVED (2026-11-30).**
+
+## TD-002 — Animation architecture: NODEWEB Animation Core + adapters + two runtimes
+
+- **Problem:** Define the complete animation architecture that satisfies TD-001 and animates: HTML elements, website sections, 3D objects, camera, lights, materials, particle systems, shader uniforms, effect parameters, node values, scroll-driven and mouse-driven interactions, timeline/keyframes, easing, loops, sequences, pause/play/reverse/seek.
+- **Options investigated:** (A) the proposed Animation Core architecture (Timeline, Animation Clips, Keyframes, Interpolation, Easing, Playback Controller, Looping, Sequencing, Animation Binding, Animation Evaluation) with adapters (DOM, Three.js, Camera, Material/Shader, Particle/Effect, Node-value) and inputs (Scroll, Mouse, Click, Time, Timeline, Logic nodes), running in both editor preview and exported website; (B) adopting Three.js AnimationMixer as the core; (C) adopting WAAPI as the core.
+- **Evidence:** `RESEARCH_EVIDENCE.md` A1–A7, D2–D3. Three.js AnimationMixer is property-based (no DOM/shaders/sequencing); WAAPI is DOM-only with no built-in timeline/sequencing; neither can be the master. Node execution research confirms data nodes (change-driven) vs event/action nodes (trigger-driven) must be distinct.
+- **Pros/cons:**
+  - *(A) Animation Core + adapters:* single definition + compatible evaluation logic for editor and export; each backend gets a fit-for-purpose adapter; time authority is centralized. **But** it is build work, and the adapter boundary must be kept clean.
+  - *(B)/(C):* less build work; **but** neither covers the required scope (mixer lacks DOM/shaders; WAAPI lacks timeline/sequencing and 3D).
+- **Decision:** **Adopt the Animation Core + adapters + inputs + two-runtime model**, with these refinements:
+  1. The **Playback Controller** is the single time authority (master clock via rAF + performance.now); WAAPI animations are synchronized to it via `startTime` where needed.
+  2. Add an explicit **event/action node** category: trigger-based execution (click, sequence steps) distinct from continuous value evaluation.
+  3. **Adapters** share one value model: time → value per property. DOM adapter = WAAPI; Three.js adapter = rAF-driven property writes; Material/Shader adapter = uniform writes; Particle/Effect adapter = attribute/parameter writes; Node-value adapter = writes into the document model.
+  4. **Three.js AnimationMixer is an adapter only** — for animations imported from GLB files.
+  5. **Editor preview and exported website use the same animation definitions and compatible evaluation logic** (same document model → same IR → same runtime semantics).
+- **Reason:** The proposed architecture is correct and is the only option that covers the full animation scope with parity between editor and export. The refinements close the verified gaps (WAAPI sequencing, event semantics, mixer scope).
+- **Consequences:** Phase 11 (timeline UI) and Phase 12 (engine) build the Animation Core and adapters; the IR serializes animation definitions; parity tests compare editor and export animation behavior.
+- **Date:** 2026-11-30.
+- **Status:** **PROPOSED — NOT USER-APPROVED.** TD-001 approves the custom animation runtime direction only. This detailed Animation Core design (scope, binding/adapters, sequencing/event model) is a separate proposal; it must be explicitly approved or amended before Phase 11/12 implementation. Do not treat the “Decision” paragraph above as approval.
+
+## TD-003 — Renderer: WebGLRenderer (WebGL2) for MVP; WebGPU as deferred opt-in
+
+- **Problem:** Choose the rendering backend for the 3D viewport and exported sites.
+- **Options investigated:** (A) WebGLRenderer (WebGL2) as the MVP renderer with WebGPU as a later opt-in; (B) WebGPURenderer as primary; (C) dual-renderer from day one.
+- **Evidence:** `RESEARCH_EVIDENCE.md` C1–C4. WebGPURenderer has real-world shadow-stability reports, does not support ShaderMaterial/RawShaderMaterial/onBeforeCompile (all must be ported to TSL), removed PCFSoftShadowMap in r186, and auto-falls back to a WebGL2 backend. WebGPU *browser* support is Baseline, but browser support ≠ renderer maturity. TSL node materials are stable on WebGLRenderer since r184.
+- **Pros/cons:**
+  - *(A)* mature, stable, universally compatible; TSL works on it; **but** no WebGPU compute/performance upside until Phase 22.
+  - *(B)* future-facing; **but** shadow artifacts, API churn (80% of recent three.js core changes target WebGPU/TSL), migration cost, and stability risk for an MVP.
+  - *(C)* max coverage; **but** doubles the test matrix and effect implementation surface from day one.
+- **Decision:** **WebGLRenderer (WebGL2) is the MVP renderer.** WebGPU is a deferred opt-in enhancement in Phase 22, enabled by feature detection, built behind the `effects`/`3d` abstractions so the swap is contained.
+- **Reason:** WebGPURenderer is not production-proven enough for the MVP (verified shadow/stability issues); WebGL2 + TSL covers the entire MVP effect scope. The abstraction layer keeps the Phase 22 upgrade feasible.
+- **Consequences:** All Phase 8–16 rendering work targets WebGLRenderer; the WebGPU opt-in (Phase 22) must re-validate shadows, post-processing (different pass system on WebGPU), and shader compilation.
+- **Date:** 2026-11-30.
+- **Status:** **BASELINE (Phase 1 approved; research-backed direction).**
+
+## TD-004 — Node execution engine model
+
+- **Problem:** Define how the node graph executes: typed ports, validation, ordering, cycles, dirty evaluation, real-time budgets, event nodes, worker offloading.
+- **Options investigated:** (A) topological sort + dirty-flag propagation + memoization + cycle rejection, with data nodes (change-driven) vs event/action nodes (trigger-driven), per-frame budget for frame-based nodes, worker offload for heavy nodes; (B) full re-evaluation every frame; (C) lazy pull-only evaluation.
+- **Evidence:** `RESEARCH_EVIDENCE.md` D1–D5 (established dataflow-engine patterns: deterministic topological order with tie-breaks, memo keys from parameter+input hashes, change cut-off, pure/effect node separation).
+- **Pros/cons:**
+  - *(A)* minimal recomputation, deterministic, scales to large graphs; matches how mature node tools work.
+  - *(B)* simplest; **but** does not scale (per-frame full re-evaluation breaks the per-frame budget on large graphs).
+  - *(C)* minimal work; **but** poor fit for real-time continuous outputs (effects, transforms) that need per-frame values.
+- **Decision:** Adopt (A) with these rules:
+  1. **Validation:** typed ports, no cycles, no dangling required inputs — enforced at connect time and on load.
+  2. **Ordering:** topological; ties broken deterministically (node id) for reproducibility.
+  3. **Dirty-flag + memoization:** a node re-evaluates only when its parameters or inputs changed; unchanged outputs do not propagate.
+  4. **Data vs event nodes:** data/value nodes evaluate on change; **event/action nodes** execute on triggers (click, sequence step) via execution chains; frame-based nodes (Time, continuous effects, animation-driven transforms) evaluate every frame within the budget.
+  5. **Per-frame budget:** frame-based work is budgeted; heavy work is deferred or offloaded to a Web Worker (transferable buffers).
+  6. **Determinism:** same graph + same inputs → same outputs; Random node is seeded.
+- **Reason:** Verified against established engine patterns; it is the only model that satisfies real-time performance and determinism requirements simultaneously.
+- **Consequences:** Phase 7 builds the engine with these semantics; unit tests must prove dirty-flag correctness and budget behavior.
+- **Date:** 2026-11-30.
+- **Status:** **BASELINE (Phase 1 approved; research-backed recommendation).**
+
+## TD-005 — Effects strategy and effect-by-effect disposition
+
+- **Problem:** Which of the 13 effects are realistic, which need shaders, which use existing Three.js systems, which are GPU-intensive, which need fallbacks, which are deferred.
+- **Options investigated:** Effect-by-effect technical mapping (E2) against TSL capabilities, post-processing, instancing, and morph targets; liquid evaluated separately (E3).
+- **Evidence:** `RESEARCH_EVIDENCE.md` E1–E4, C9.
+- **Pros/cons:** Implementing everything at once maximizes catalog completeness but concentrates risk in the deepest work; incremental shipping bounds risk per phase.
+- **Decision:**
+  - **MVP (Phase 14–15):** Particles (instanced rendering), Ripple, Dissolve, Displacement (TSL shader effects).
+  - **Phase 16:** Noise, Glow, Blur (post-processing, quality-gated), Wave, Distortion, Morph (morphTargets/TSL vertex blending), Flow Field (curl-noise displacement, advanced).
+  - **Deferred:** **Liquid** — not feasible for MVP or Phase 16 (SPH is GPU-bound: multiple full-particle passes, neighbor search, surface reconstruction; web/mobile performance is poor). Revisit only with a dedicated performance phase and explicit approval; a stylized approximation is never shipped as "liquid".
+  - **All effects** are TSL/post-processing implementations behind the `effects` abstraction; each ships only when it renders, is node-editable, and passes performance budgets.
+- **Reason:** Grounded in verified capabilities (TSL noise/displacement/Discard, post-processing cost, instancing) and verified liquid infeasibility.
+- **Consequences:** Phase 14–16 scope ordered; quality presets and budgets (Phase 22) gate GPU-heavy effects; liquid removed from the Phase 16 exit criteria (moved to deferred).
+- **Date:** 2026-11-30.
+- **Status:** **BASELINE (Phase 1 approved; research-backed recommendation).**
+
+## TD-006 — Export architecture: IR + vendored runtime (custom animation runtime)
+
+- **Problem:** How the exported static website runs without NODEWEB, and what it contains.
+- **Options investigated:** (A) IR single-compilation-path + self-contained static bundle (HTML/CSS/JS, vendored Three.js, custom animation runtime, IR payload, optimized assets, manifest); (B) separate hand-written export implementation.
+- **Evidence:** `RESEARCH_EVIDENCE.md` F1–F5. WAAPI and CSS scroll-driven animations are browser-native (work statically); glTF-Transform is the validated asset pipeline; parity is the core product promise.
+- **Pros/cons:**
+  - *(A)* guarantees preview ⇄ export parity by construction; self-contained; deploys to any static host.
+  - *(B)* simpler per-feature code; **but** diverges from preview, breaking the core promise.
+- **Decision:** Adopt (A). The export bundle contains: HTML, CSS, JS (vendored Three.js + custom animation runtime), the IR payload (`ir.json`), optimized assets (Draco/KTX2 via glTF-Transform), and a manifest. The animation runtime is the **custom runtime from TD-001** — identical semantics in editor and export.
+- **Reason:** Parity is the product's core promise; browser-native animation APIs make a self-contained static export fully achievable.
+- **Consequences:** Phase 20/21 build the export compiler and parity suite; any feature not expressible through the document model + IR cannot export and must be reported by the validation report.
+- **Date:** 2026-11-30.
+- **Status:** **BASELINE (research-backed direction; exact dependency versions/configuration pinned in Phase 3).**
+
+## TD-007 — GSAP adoption: REJECTED
+
+- **Problem:** Whether GSAP may be used as NODEWEB's animation engine (in-tool, in editor, in exports, commercially).
+- **Options investigated:** (A) adopt GSAP everywhere; (B) adopt GSAP with prior written consent from Webflow/GreenSock; (C) reject GSAP, build a custom runtime.
+- **Evidence:** `RESEARCH_EVIDENCE.md` B1–B5. Official license text (opened and quoted): Prohibited Uses = GSAP in tools letting users build visual animations without code competing with Webflow's visual animation building capabilities; requires prior written consent. NODEWEB's in-tool animation system falls within this. Exported websites are a Permitted Use, but the adopted architecture uses the custom runtime everywhere.
+- **Pros/cons:** (A) fastest to build; **but** legally restricted — not permitted without consent. (B) permissible only with consent, which is not guaranteed and the terms may change. (C) no legal risk, full control, parity preserved; costs build effort.
+- **Decision:** **GSAP is REJECTED as a dependency.** Path C (custom runtime) adopted per TD-001.
+- **Reason:** The license restriction applies to NODEWEB's in-tool use; no written consent has been obtained or pursued.
+- **Consequences:** All documentation must describe the custom animation runtime; any residual GSAP reference in docs is a documentation bug (see audit corrections). GSAP remains documented here as a rejected option for historical clarity.
+- **Date:** 2026-11-30.
+- **Status:** **REJECTED (superseded by TD-001).**
+
+## TD-008 — Version pin corrections (audit)
+
+- **Problem:** The Phase 1 pinned stack contained two version errors discovered by audit against primary sources.
+- **Options investigated:** Re-verify each pin against official registry/release pages.
+- **Evidence:** `RESEARCH_EVIDENCE.md` G1–G4. npm `@xyflow/react` = **13.0.3** (not 12.x); Tauri = **2.13.0** (not 2.12.x); React 19.3, R3F 9.8.0, three.js r187, Drei 10.7.8 confirmed.
+- **Pros/cons:** Pinning wrong versions would cause scaffold/build errors and stale docs; correcting keeps the baseline accurate.
+- **Decision:** Corrected pins: **@xyflow/react 13.x**, **Tauri 2.13.x**. All other pins confirmed: React 19.3.x · R3F 9.x · Drei 10.x · three.js r184+ (r187 current) · Zustand 5.x · Vitest 5 · Vite 8.x · pnpm 10.x. Exact patches set at Phase 3 scaffold.
+- **Reason:** Primary sources (npm, GitHub releases) opened and read during the audit.
+- **Consequences:** All docs updated from v12/2.12 to v13/2.13; Phase 3 scaffold verifies the exact patches and any v12→v13 migration notes.
+- **Date:** 2026-11-30.
+- **Status:** **BASELINE (documentation corrected; no user-facing architecture change).**
+
+## TD-009 — WebGPU opt-in: DEFERRED to Phase 22
+
+- **Problem:** When to enable WebGPU rendering.
+- **Options investigated:** (A) WebGL2 baseline, WebGPU opt-in in Phase 22; (B) WebGPU-first.
+- **Evidence:** `RESEARCH_EVIDENCE.md` C3–C4 (renderer maturity vs browser baseline).
+- **Decision:** WebGPU opt-in deferred to Phase 22, behind feature detection and the `effects`/`3d` abstractions. WebGL2 is the baseline everywhere.
+- **Reason:** WebGPURenderer is not production-proven for shadows/stability; browser Baseline support does not make the renderer MVP-ready.
+- **Consequences:** No WebGPU work before Phase 22; the abstraction layer must keep the upgrade contained.
+- **Date:** 2026-11-30. **Status:** **DEFERRED.**
+
+## TD-010 — Linux packaging: DEFERRED to Phase 25
+
+- **Problem:** Which desktop platforms to ship in the MVP.
+- **Options investigated:** (A) Windows + macOS MVP, Linux later; (B) all three from the start.
+- **Evidence:** Tauri webview reality (WebView2/WKWebView mature; WebKitGTK weakest — `RESEARCH_EVIDENCE.md` context, Phase 1 findings).
+- **Decision:** MVP targets Windows + macOS; Linux packaging decided in Phase 25.
+- **Reason:** WebKitGTK is the least consistent webview; focusing the MVP test matrix on the two mature platforms reduces risk.
+- **Consequences:** Linux is best-effort until Phase 25.
+- **Date:** 2026-11-30. **Status:** **DEFERRED.**
+
+## TD-011 — Preset/template storage format: DEFERRED to Phase 23
+
+- **Problem:** How presets and templates are stored and distributed.
+- **Decision:** Format, location, and distribution decided in Phase 23 (templates + preset library).
+- **Reason:** No current consumer; avoids speculative design.
+- **Date:** 2026-11-30. **Status:** **DEFERRED.**
+
+## TD-012 — Export performance budget values: DEFERRED to Phase 22
+
+- **Problem:** Exact performance budgets (page weight, load time, particle caps per quality preset).
+- **Decision:** Set in Phase 22 and enforced as test criteria.
+- **Reason:** Budgets depend on the final asset/effect inventory; setting them prematurely creates unactionable targets.
+- **Date:** 2026-11-30. **Status:** **DEFERRED.**
+
+## TD-013 — Animation interpolation defaults: DEFERRED to Phase 11/12
+
+- **Problem:** Per-property default interpolation and easing.
+- **Decision:** Finalized in Phase 11/12 as part of the Animation Core (TD-002) design.
+- **Reason:** Depends on the runtime built under TD-001/TD-002.
+- **Date:** 2026-11-30. **Status:** **DEFERRED.**
+
+## TD-014 — Existing decisions carried forward (from ARCHITECTURE.md §10)
+
+These decisions were made in Phase 1 and remain canonical; they are referenced here for completeness:
+
+| ID | Decision | Status |
+|---|---|---|
+| TD-014a | Project file format: single versioned JSON document, migrated on load | DECIDED |
+| TD-014b | IR versioning & migration: versioned IR, exports pin IR version, incompatible changes reported | DECIDED |
+| TD-014c | Team collaboration / cloud / publishing: out of scope | DECIDED (out of scope) |
+| TD-014d | Effect node additions beyond the catalog: governed by extension rules | DECIDED (governed) |
+
+> `ARCHITECTURE.md` §10 remains the operational decision log for implementation-phase decisions; this file is the canonical reference for major architectural decisions. Where they overlap, this file wins for the decision identity, and `ARCHITECTURE.md` references the IDs above.
