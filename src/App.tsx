@@ -6,6 +6,8 @@ import { useCloseGuard } from './core/files/useCloseGuard';
 import { useEffect } from 'react';
 import { installStoreSync } from './core/store/sync';
 import { installEditorRuntime } from './runtime/editorRuntime';
+import { installAssetRuntime } from './runtime/assets/assetRuntime';
+import { installEditorScene } from './runtime/three/editorScene';
 
 /**
  * NODEWEB application root. Wires global keyboard shortcuts and the
@@ -17,6 +19,14 @@ export function App() {
   useCloseGuard();
   useEffect(() => installStoreSync(), []);
   useEffect(() => installEditorRuntime(), []);
+  useEffect(() => {
+    const offAssets = installAssetRuntime();
+    const offScene = installEditorScene();
+    return () => {
+      offAssets();
+      offScene();
+    };
+  }, []);
 
   return (
     <>

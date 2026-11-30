@@ -4,91 +4,14 @@
  * canvas. Text and number fields commit on Enter / blur (one undo step);
  * sliders are a gesture (live preview, one undo step on release).
  */
-import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { ParamSpec, ParamValue, PortType, Value } from '../../engine/lab';
 import { useDocumentStore } from '../../core/store/documentStore';
 import { previewParam, setParam } from './actions';
-import { formatNumber } from './format';
+import { fieldClass, NumberField, TextField } from '../../ui/fields';
 
-const field =
-  'nodrag nowheel min-w-0 rounded-control border border-border-base bg-canvas px-1.5 py-0.5 text-xs text-text-primary focus:border-accent focus:outline-none';
+export { NumberField };
 
-function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
-  if (event.key === 'Enter') event.currentTarget.blur();
-  if (event.key === 'Escape') {
-    event.currentTarget.dataset.cancel = '1';
-    event.currentTarget.blur();
-  }
-  event.stopPropagation();
-}
-
-interface NumberFieldProps {
-  value: number;
-  onCommit: (value: number) => void;
-  label: string;
-  min?: number;
-  max?: number;
-  step?: number;
-  integer?: boolean;
-  className?: string;
-}
-
-/** Number input that commits a parsed, clamped value on Enter / blur. */
-export function NumberField({ value, onCommit, label, min, max, step, integer, className }: NumberFieldProps) {
-  const [text, setText] = useState(formatNumber(value));
-  useEffect(() => setText(formatNumber(value)), [value]);
-  return (
-    <input
-      aria-label={label}
-      className={`${field} w-full font-mono ${className ?? ''}`}
-      inputMode="decimal"
-      value={text}
-      step={step}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={blurOnEnter}
-      onBlur={(e) => {
-        if (e.currentTarget.dataset.cancel) {
-          delete e.currentTarget.dataset.cancel;
-          setText(formatNumber(value));
-          return;
-        }
-        let n = Number(text);
-        if (!Number.isFinite(n) || text.trim() === '') {
-          setText(formatNumber(value));
-          return;
-        }
-        if (integer) n = Math.round(n);
-        if (min !== undefined) n = Math.max(min, n);
-        if (max !== undefined) n = Math.min(max, n);
-        setText(formatNumber(n));
-        if (n !== value) onCommit(n);
-      }}
-    />
-  );
-}
-
-function TextField({ value, label, onCommit, maxLength }: { value: string; label: string; onCommit: (v: string) => void; maxLength?: number }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  return (
-    <input
-      aria-label={label}
-      className={`${field} w-full`}
-      value={text}
-      maxLength={maxLength}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={blurOnEnter}
-      onBlur={(e) => {
-        if (e.currentTarget.dataset.cancel) {
-          delete e.currentTarget.dataset.cancel;
-          setText(value);
-          return;
-        }
-        if (text !== value) onCommit(text);
-      }}
-    />
-  );
-}
+const field = `nodrag nowheel ${fieldClass}`;
 
 /** Scene-object picker for the `object` param of app nodes. */
 function ObjectPicker({ nodeId, value }: { nodeId: string; value: string }) {
