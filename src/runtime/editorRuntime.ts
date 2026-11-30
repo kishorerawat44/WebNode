@@ -52,6 +52,7 @@ class EditorRuntime {
   private last = 0;
   private lastTick = 0;
   private dirty = true;
+  private lastTime: number | null = null;
 
   attach(doc: ProjectDocument | null): void {
     if (!doc) {
@@ -94,6 +95,7 @@ class EditorRuntime {
     rt.playing = editor.playing;
     rt.runGraph = true;
     if (!editor.playing) {
+      this.lastTime = null;
       // Edit mode: follow the playhead; evaluate nodes once per change for debug.
       rt.seek(editor.time);
       if (!this.dirty) return;
@@ -103,11 +105,14 @@ class EditorRuntime {
       this.consumeEvents();
       return;
     }
+    // The user scrubbed while playing: continue from the new playhead.
+    if (this.lastTime !== null && Math.abs(editor.time - this.lastTime) > 1e-9) rt.seek(editor.time);
     const scaled = delta * editor.speed;
     const result = rt.frame(scaled, this.frameInput());
     this.overrides = result.overrides;
     this.consumeEvents();
     if (!rt.playing) editor.setPlaying(false); // non-looping timeline ended
+    this.lastTime = result.time;
     editor.setTime(result.time);
   }
 
