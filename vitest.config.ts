@@ -1,10 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { nodewebRuntime } from './build-tools/runtimeBundle';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), nodewebRuntime()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
