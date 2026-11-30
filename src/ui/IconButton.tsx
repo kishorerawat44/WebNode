@@ -6,6 +6,8 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   /** Icon size: 16 default, 20 for toolbars, 24 for empty states. */
   size?: number;
+  /** Why the action is unavailable, shown in the tooltip when disabled (§8). */
+  disabledReason?: string;
   children: ReactNode;
 }
 
@@ -19,13 +21,14 @@ export function IconButton({
   className,
   children,
   disabled,
+  disabledReason,
   ...rest
 }: IconButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={disabled ? `${label} — unavailable` : label}
+      title={disabled ? `${label} — ${disabledReason ?? 'unavailable'}` : label}
       className={cn(
         'inline-flex items-center justify-center rounded-control text-text-secondary',
         'hover:bg-hover hover:text-text-primary active:bg-active',

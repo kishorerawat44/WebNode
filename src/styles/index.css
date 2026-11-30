@@ -42,15 +42,17 @@
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Spacing scale: 4pt grid (4/8/12/16/24/32/48/64) */
-  --spacing-xs: 0.25rem; /* 4 */
-  --spacing-sm: 0.5rem; /* 8 */
-  --spacing-md: 0.75rem; /* 12 */
-  --spacing-lg: 1rem; /* 16 */
-  --spacing-xl: 1.5rem; /* 24 */
-  --spacing-2xl: 2rem; /* 32 */
-  --spacing-3xl: 3rem; /* 48 */
-  --spacing-4xl: 4rem; /* 64 */
+  /*
+   * Spacing: Tailwind's numeric scale (p-1 = 4px, p-3 = 12px, …) is the
+   * 4pt grid (§3.3) and scales from the single `--spacing` base unit, which
+   * the density preference adjusts (see `:root[data-density]` below).
+   *
+   * Named spacing tokens deliberately do NOT live in @theme: Tailwind 4
+   * resolves `max-w-*`, `w-*`, `size-*` etc. from the `--spacing-*`
+   * namespace, so `--spacing-sm/md/xs` silently turned `max-w-sm` into
+   * 8px (dialogs collapsed — Milestone 3.1R, audit finding A). The named
+   * scale is kept as plain custom properties (`--space-*`) instead.
+   */
 
   /* Radius (§3.3) */
   --radius-control: 0.25rem; /* 4px — inputs, buttons */
@@ -59,6 +61,33 @@
 }
 
 @layer base {
+  :root {
+    /* Named 4pt-grid spacing tokens (§3.3), outside Tailwind's theme namespaces. */
+    --space-xs: 0.25rem; /* 4 */
+    --space-sm: 0.5rem; /* 8 */
+    --space-md: 0.75rem; /* 12 */
+    --space-lg: 1rem; /* 16 */
+    --space-xl: 1.5rem; /* 24 */
+    --space-2xl: 2rem; /* 32 */
+    --space-3xl: 3rem; /* 48 */
+    --space-4xl: 4rem; /* 64 */
+  }
+
+  /*
+   * Density preference (Settings → Density, §14). Every spacing/sizing
+   * utility derives from `--spacing`, so changing the base unit tightens
+   * paddings, gaps and control/panel heights consistently across the app.
+   * Text sizes and container widths (dialogs, readable text) are unchanged.
+   *   comfortable — 4px base unit (default, the approved 4pt grid)
+   *   compact     — 3.5px base unit (12.5% denser)
+   */
+  :root[data-density='comfortable'] {
+    --spacing: 0.25rem;
+  }
+  :root[data-density='compact'] {
+    --spacing: 0.21875rem;
+  }
+
   html,
   body,
   #root {

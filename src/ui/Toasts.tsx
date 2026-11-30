@@ -8,7 +8,7 @@ export function Toasts() {
   const dismiss = useToastStore((s) => s.dismiss);
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-60 flex w-72 flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-10 right-4 z-60 flex w-72 flex-col gap-2">
       {toasts.map((toast) => {
         const icon =
           toast.kind === 'success' ? (
