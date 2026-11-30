@@ -1,6 +1,10 @@
 /**
  * Undo/redo history — bounded snapshot history over the document.
  *
+ * Snapshots are full immutable document copies (one per edit). That is
+ * simple and correct at Phase 3 document sizes; transactional/patch-based
+ * history for large scenes is a recorded future decision (TD-015).
+ *
  * One history for the whole app (§8 interaction patterns: "Undo/redo
  * everywhere — all edits, one history"). Snapshots are taken of the
  * document model only; session state (selection, panel layout) is never
@@ -57,6 +61,40 @@ export class DocumentHistory {
     if (!next) return null;
     this.past.push(current);
     return next;
+  }
+
+  /**
+   * Apply a non-undoable change to every stored snapshot (past and future).
+   * Used for changes that are not edits — e.g. Save As renaming the project
+   * to its new file identity — so undo/redo never resurrects the old name
+   * and no history entry is created.
+   */
+  rebase(transform: (document: ProjectDocument) => ProjectDocument): void {
+    this.past = this.past.map(transform);
+    this.future = this.future.map(transform);
+  }
+
+  /**
+   * Drop steps that would change nothing: a snapshot whose content key
+   * equals the state it would restore next to. Called after `rebase`, which
+   * can make a step a no-op (e.g. an edit that only changed the name).
+   */
+  compact(key: (document: ProjectDocument) => string, current: ProjectDocument): void {
+    const dedupe = (stack: ProjectDocument[]) => {
+      // stack[last] is adjacent to `current`; walk outward.
+      const kept: ProjectDocument[] = [];
+      let neighbour = key(current);
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const k = key(stack[i]);
+        if (k !== neighbour) {
+          kept.push(stack[i]);
+          neighbour = k;
+        }
+      }
+      return kept.reverse();
+    };
+    this.past = dedupe(this.past);
+    this.future = dedupe(this.future);
   }
 
   state(): HistoryState {
