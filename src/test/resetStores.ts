@@ -19,6 +19,9 @@ export function resetStores(): void {
       selection: null,
       rightDockTab: 'properties',
       leftRailCollapsed: false,
+      bottomPanel: 'timeline',
+      bottomDockCollapsed: false,
+      bottomDockHeight: 240,
       settingsOpen: false,
       fileDialog: null,
     });

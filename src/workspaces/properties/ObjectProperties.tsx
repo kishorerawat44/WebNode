@@ -1,11 +1,11 @@
 /** Typed inspector for a 3D scene object (transform, geometry, material, light, camera, text, model). */
 import type { ReactNode } from 'react';
-import { Diamond } from 'lucide-react';
+import { Diamond, Link2, Unlink2 } from 'lucide-react';
 import type { ProjectDocument, SceneObject } from '../../core/document/types';
 import { descendantIds } from '../../core/document/queries';
 import { useEditorStore } from '../../core/store/editorStore';
 import { CheckField, ColorField, NumberField, Row, ScrubLabel, Section, SelectField, TextField } from '../../ui/fields';
-import { previewObjectProp, setActiveCamera, setObjectProp, setParent } from '../viewport/sceneActions';
+import { previewLockedScale, previewObjectProp, setActiveCamera, setLockedScale, setObjectProp, setParent } from '../viewport/sceneActions';
 import { propertyDef } from '../../runtime/properties';
 import { addKeyframeAt, hasKeyAt } from '../timeline/timelineActions';
 
@@ -46,7 +46,7 @@ function Num({ obj, path, label, step = 0.01, min, max, integer, scale = 1 }: { 
       }
     >
       <div className="flex items-center gap-1">
-        <NumberField label={label} value={shown} min={min} max={max} integer={integer} onCommit={(v) => setObjectProp(obj.id, path, v / scale)} />
+        <NumberField label={label} value={shown} min={min} max={max} integer={integer} step={step} onPreview={(v) => previewObjectProp(obj.id, path, v / scale)} onCommit={(v) => setObjectProp(obj.id, path, v / scale)} />
         <KeyButton obj={obj} path={path} value={raw} />
       </div>
     </Row>
@@ -54,19 +54,40 @@ function Num({ obj, path, label, step = 0.01, min, max, integer, scale = 1 }: { 
 }
 
 function Vec({ obj, base, label, step = 0.01, scale = 1 }: { obj: SceneObject; base: 'position' | 'rotation' | 'scale'; label: string; step?: number; scale?: number }) {
+  const scaleLocked = useEditorStore((s) => s.scaleLocked);
+  const toggleScaleLock = useEditorStore((s) => s.toggleScaleLock);
+  const locked = base === 'scale' && scaleLocked;
+  const preview = (axis: 'x' | 'y' | 'z', v: number) => (locked ? previewLockedScale(obj.id, axis, v) : previewObjectProp(obj.id, `${base}.${axis}`, v / scale));
+  const commit = (axis: 'x' | 'y' | 'z', v: number) => (locked ? setLockedScale(obj.id, axis, v) : setObjectProp(obj.id, `${base}.${axis}`, v / scale));
+  // With the lock on, scale cannot reach 0 (it would lose the proportions).
+  const min = locked ? 0.001 : undefined;
   return (
     <div className="py-0.5">
-      <div className="mb-0.5 text-[11px] text-text-secondary">{label}</div>
+      <div className="mb-0.5 flex items-center gap-1 text-[11px] text-text-secondary">
+        <span>{label}</span>
+        {base === 'scale' && (
+          <button
+            type="button"
+            aria-label={scaleLocked ? 'Unlock scale proportions' : 'Lock scale proportions'}
+            aria-pressed={scaleLocked}
+            title={scaleLocked ? 'Scale X/Y/Z change together (click to unlock)' : 'Lock X/Y/Z so they change together'}
+            className={scaleLocked ? 'text-accent' : 'text-text-muted hover:text-text-primary'}
+            onClick={toggleScaleLock}
+          >
+            {scaleLocked ? <Link2 size={12} /> : <Unlink2 size={12} />}
+          </button>
+        )}
+      </div>
       <div className="grid grid-cols-3 gap-1">
         {(['x', 'y', 'z'] as const).map((axis) => {
           const path = `${base}.${axis}`;
           const raw = obj[base][axis];
           return (
             <div key={axis} className="flex items-center gap-0.5">
-              <ScrubLabel value={raw * scale} step={step} onPreview={(v) => previewObjectProp(obj.id, path, v / scale)}>
+              <ScrubLabel value={raw * scale} step={step} min={min} onPreview={(v) => preview(axis, v)}>
                 <span className={axis === 'x' ? 'text-danger' : axis === 'y' ? 'text-success' : 'text-accent'}>{axis.toUpperCase()}</span>
               </ScrubLabel>
-              <NumberField label={`${label} ${axis}`} value={raw * scale} onCommit={(v) => setObjectProp(obj.id, path, v / scale)} />
+              <NumberField label={`${label} ${axis}`} value={raw * scale} step={step} min={min} onPreview={(v) => preview(axis, v)} onCommit={(v) => commit(axis, v)} />
               <KeyButton obj={obj} path={path} value={raw} />
             </div>
           );

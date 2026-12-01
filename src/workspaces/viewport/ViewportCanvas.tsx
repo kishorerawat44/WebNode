@@ -17,6 +17,7 @@ import { editorSceneGraph } from '../../runtime/three/editorScene';
 import type { SceneGraph } from '../../runtime/three/sceneGraph';
 import { previewTransform } from './sceneActions';
 import { useViewportView, type CameraPreset } from './viewportView';
+import { setDropProbe } from './viewportDrop';
 
 const PRESETS: Record<CameraPreset, [number, number, number]> = {
   perspective: [6, 4.5, 7],
@@ -26,6 +27,28 @@ const PRESETS: Record<CameraPreset, [number, number, number]> = {
   left: [-10, 1, 0],
   top: [0, 12, 0.001],
 };
+
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Registers the drop probe (preset drops): ground point and object under a screen point. */
+function DropProbe({ graph }: { graph: SceneGraph }) {
+  const { camera, gl } = useThree();
+  useEffect(() => {
+    const raycaster = new THREE.Raycaster();
+    const hit = new THREE.Vector3();
+    setDropProbe((clientX, clientY) => {
+      const r = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const objectIds = [...new Set(raycaster.intersectObject(graph.root, true).map((i) => graph.pick(i.object)).filter((id): id is string => id !== null))];
+      const ground = raycaster.ray.intersectPlane(GROUND, hit) ? { x: round(hit.x), y: 0, z: round(hit.z) } : null;
+      return { ground, objectIds };
+    });
+    return () => setDropProbe(null);
+  }, [camera, gl, graph]);
+  return null;
+}
 
 function SceneContent({ graph }: { graph: SceneGraph }) {
   const scene = useDocumentStore((s) => s.document?.scene);
@@ -242,6 +265,7 @@ export default function ViewportCanvas() {
       data-testid="viewport-canvas"
     >
       <SceneContent graph={graph} />
+      <DropProbe graph={graph} />
     </Canvas>
   );
 }

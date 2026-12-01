@@ -50,6 +50,8 @@ interface EditorStoreState {
   showGrid: boolean;
   showAxes: boolean;
   snap: boolean;
+  /** Properties: Scale X/Y/Z change together, keeping proportions (editor preference, not saved). */
+  scaleLocked: boolean;
 
   time: number;
   playing: boolean;
@@ -69,6 +71,7 @@ interface EditorStoreState {
   toggleGrid: () => void;
   toggleAxes: () => void;
   toggleSnap: () => void;
+  toggleScaleLock: () => void;
   setTime: (t: number) => void;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: number) => void;
@@ -89,6 +92,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   showGrid: true,
   showAxes: true,
   snap: false,
+  scaleLocked: false,
 
   time: 0,
   playing: false,
@@ -107,6 +111,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   toggleGrid: () => set({ showGrid: !get().showGrid }),
   toggleAxes: () => set({ showAxes: !get().showAxes }),
   toggleSnap: () => set({ snap: !get().snap }),
+  toggleScaleLock: () => set({ scaleLocked: !get().scaleLocked }),
   setTime: (t) => set({ time: Number.isFinite(t) ? Math.max(0, t) : 0 }),
   setPlaying: (playing) => set({ playing }),
   setSpeed: (speed) => set({ speed: clamp(speed, 0.1, 4) }),
@@ -136,6 +141,7 @@ export function resetEditorStoreForTests(): void {
     showGrid: true,
     showAxes: true,
     snap: false,
+    scaleLocked: false,
     time: 0,
     playing: false,
     speed: 1,

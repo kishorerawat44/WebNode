@@ -4,18 +4,15 @@
  * active breakpoint (tablet and mobile store overrides; inherited values
  * are shown and can be reset).
  */
-import { RotateCcw } from 'lucide-react';
 import type { BreakpointKey, ProjectDocument, WebElement } from '../../core/document/types';
 import { ELEMENT_LABELS } from '../../core/document/factory';
 import { findElement } from '../../core/document/queries';
 import { useEditorStore } from '../../core/store/editorStore';
 import { CheckField, Row, Section, SelectField, TextField } from '../../ui/fields';
-import { resolveStyle, styleSource, type StyleKey } from '../../website/styleKeys';
 import { isContainer } from '../../website/elementOps';
-import { setElementProp, setStyle, updateElement, outdentSelected } from './canvasActions';
+import { setElementProp, updateElement, outdentSelected } from './canvasActions';
+import { StyleRow, type StyleControl } from './StyleInputs';
 import { MotionSection } from './MotionSection';
-
-type StyleControl = { key: StyleKey; label: string; options?: readonly string[]; placeholder?: string };
 
 const LAYOUT: StyleControl[] = [
   { key: 'display', label: 'Display', options: ['block', 'flex', 'grid', 'inline-block', 'none'] },
@@ -52,62 +49,6 @@ const LOOK: StyleControl[] = [
   { key: 'opacity', label: 'Opacity', placeholder: '1' },
   { key: 'boxShadow', label: 'Shadow', placeholder: '0 8px 24px rgba(0,0,0,.3)' },
 ];
-
-function StyleRow({ el, c, bp }: { el: WebElement; c: StyleControl; bp: BreakpointKey }) {
-  const value = resolveStyle(el, bp)[c.key] ?? '';
-  const source = styleSource(el, c.key, bp);
-  const own = source === bp;
-  const inherited = source !== null && !own;
-  return (
-    <Row label={c.label}>
-      <div className="flex min-w-0 flex-1 items-center gap-1">
-        {c.options ? (
-          <select
-            aria-label={c.label}
-            className={`min-w-0 flex-1 rounded-control border border-border-base bg-canvas px-1 py-0.5 text-xs ${inherited ? 'text-text-muted' : 'text-text-primary'}`}
-            value={value}
-            onChange={(e) => setStyle(el.id, c.key, e.target.value || undefined, bp)}
-          >
-            <option value="">—</option>
-            {c.options.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            key={`${el.id}-${c.key}-${bp}-${value}`}
-            aria-label={c.label}
-            placeholder={c.placeholder}
-            defaultValue={value}
-            maxLength={200}
-            className={`min-w-0 flex-1 rounded-control border border-border-base bg-canvas px-1.5 py-0.5 text-xs ${inherited ? 'text-text-muted' : 'text-text-primary'}`}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-              if (e.key === 'Escape') {
-                (e.target as HTMLInputElement).value = value;
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (v === value) return;
-              if (!setStyle(el.id, c.key, v || undefined, bp)) e.target.value = value;
-            }}
-          />
-        )}
-        {own && bp !== 'desktop' ? (
-          <button type="button" aria-label={`Reset ${c.label} to inherited`} title="Reset to inherited value" className="text-text-muted hover:text-text-primary" onClick={() => setStyle(el.id, c.key, undefined, bp)}>
-            <RotateCcw size={11} />
-          </button>
-        ) : (
-          <span className="w-[11px]" />
-        )}
-      </div>
-    </Row>
-  );
-}
 
 function StyleSection({ title, el, controls, bp }: { title: string; el: WebElement; controls: StyleControl[]; bp: BreakpointKey }) {
   return (

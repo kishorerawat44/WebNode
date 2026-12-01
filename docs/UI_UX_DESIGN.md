@@ -132,12 +132,12 @@ All interactive components implement: **default · hover · active · focus (acc
 ```
 
 - **Top bar:** brand, project selector, workspace tabs (always visible — one click to switch), undo/redo, save status, settings.
-- **Left rail:** context-sensitive tool buttons for the active workspace (e.g., in 3D: Move/Rotate/Scale/Frame; in Timeline: play controls; in Nodes: add-node, group, fit). Collapses to icon-only; expands to icon + label.
+- **Left rail:** context-sensitive tool buttons for the active workspace (e.g., in 3D: Move/Rotate/Scale/Frame; in Timeline: play controls; in Nodes: add-node, group, fit). Collapses to icon-only; expands to icon + label. *As built (2026-11-30):* the workspace tools live in each workspace's toolbar. The left rail holds the **Presets** library, opened on the presets that fit the active workspace (`docs/PRESETS.md`).
 - **Bottom dock:** contextual panels (timeline, node editor, validation output). Tabbed, dockable.
 - **Right dock:** Properties (always present when something is selected), Outline (scene/section tree), Assets (when useful). Tabbed, dockable, collapsible.
 - **Status bar:** current selection type, viewport stats (Phase 8+), validation summary, unsaved indicator.
 
-> **Implementation status (Milestone 3.1R):** the bottom dock currently hosts a single real panel — **Validation** (document reference checks). The Timeline and Node Editor tabs shown above were removed from the dock in 3.1R because they only switched the main workspace (misleading); they return as real dock panels with the Phase 4 panel system. The project name in the top bar supports inline rename (Enter commits, Esc cancels; one undo step).
+> **Implementation status (Milestone 3.1R):** the bottom dock currently hosts a single real panel — **Validation** (document reference checks). The Timeline and Node Editor tabs shown above were removed from the dock in 3.1R because they only switched the main workspace (misleading); they return as real dock panels with the Phase 4 panel system. *Update (2026-11-30):* the **Timeline** is back as a real docked panel under the Canvas, 3D, Node Graph and Assets workspaces. It is the same component as the Timeline workspace, so Play and scrubbing drive the scene you are looking at. It shares a tab strip with Validation, collapses to its header and can be resized by its top edge (keyboard: ↑/↓). The Timeline, Dashboard, Preview and Export workspaces keep Validation only. Dock state is session UI state, not document data. The project name in the top bar supports inline rename (Enter commits, Esc cancels; one undo step).
 
 ### 4.1.1 Docking, split views, and workspace presets
 
@@ -310,6 +310,7 @@ The canvas uses a visual layout model; users do not write CSS. The selected cont
 - **Animation track/keyframe:** target/property binding, timing, value, interpolation/easing, curve handles, track visibility/lock, and loop settings as supported by the approved animation scope.
 - **Asset:** file/type/size, preview, metadata, relink/replace, and optimization status.
 - **Field types:** number/unit inputs, text, color, dropdown, slider, toggle, asset picker, segmented control, and vector fields. Numeric fields support scrubbing when appropriate; all edits are undoable.
+  > *Implementation (2026-11-30):* number fields scrub by click-and-drag left/right on the label **or** the field (cursor ↔). The drag starts after 3 px; a click without movement focuses the field for typing, and a focused field behaves as a normal text box. Shift = 10× faster, Alt = 10× finer, and each drag is one undo step. Website style fields scrub when the value is a single number with a unit (`24px`, `50%`, `1.2em`, `0.8`); padding and margin show Top / Right / Bottom / Left boxes that write the shorthand at the active breakpoint. 3D Scale has a lock button (an editor preference, not saved in the project): with it on, changing one axis scales all three proportionally.
 - **No selection:** helpful context and shortcuts. Every field writes to the document model; no local-only UI state may masquerade as document data.
 
 ### 5.8 Preview Mode

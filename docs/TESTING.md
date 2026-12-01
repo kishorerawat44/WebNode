@@ -34,6 +34,7 @@
 | 5 | Website export | `src/export/export.test.ts`, `src/workspaces/export/ExportWorkspace.test.tsx` |
 | 6 | Click rotates | `src/engine/*.test.ts`, `src/runtime/player/player.test.tsx` (picking) |
 | 7 | Scroll moves the camera | `src/engine/*.test.ts`, `src/runtime/player/player.test.tsx` |
+| — | Presets (drag/drop and +) and New Project → demo | `src/presets/presets.test.ts`, `src/presets/presetsUi.test.tsx` |
 
 ## Known gaps
 
@@ -41,3 +42,4 @@
 - **No pixel-level rendering tests:** WebGL output is verified manually.
 - **AI servers and MCP clients:** real Ollama, LM Studio, OpenRouter and MCP clients were not exercised in the sandbox. Vision with a real model, and the PDF worker and image downscaling in a real browser/webview, are untested (jsdom has no canvas or workers; tests fall back to the original image bytes and the Node pdf.js build).
 - **Tauri:** the native file dialogs, downloads and CSP need verification on Windows.
+- **Presets:** drops are tested with synthetic drag events in jsdom. Real HTML5 drag-and-drop in a browser and in the Tauri webview, and the WebGL ground/object probe used for 3D drops, are unverified.

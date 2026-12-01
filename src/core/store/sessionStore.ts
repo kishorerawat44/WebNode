@@ -62,6 +62,12 @@ function loadDensity(): Density {
   return 'comfortable';
 }
 
+/** Panels of the bottom dock. */
+export type BottomPanel = 'timeline' | 'validation';
+export const BOTTOM_DOCK_MIN = 120;
+export const BOTTOM_DOCK_MAX = 640;
+export const BOTTOM_DOCK_DEFAULT = 240;
+
 interface SessionStoreState {
   /** Active main workspace. */
   workspace: WorkspaceId;
@@ -73,6 +79,10 @@ interface SessionStoreState {
   rightDockTab: RightDockTab;
   /** Left rail collapsed to icon-only. */
   leftRailCollapsed: boolean;
+  /** Bottom dock: active panel, collapsed to its header, height in px (session UI state, never in the document). */
+  bottomPanel: BottomPanel;
+  bottomDockCollapsed: boolean;
+  bottomDockHeight: number;
   /** App density preference (persisted as an app preference). */
   density: Density;
   /** Settings dialog open state. */
@@ -88,6 +98,10 @@ interface SessionStoreState {
   selectMany: (kind: SelectionKind, ids: string[]) => void;
   setRightDockTab: (tab: RightDockTab) => void;
   toggleLeftRail: () => void;
+  setBottomPanel: (panel: BottomPanel) => void;
+  toggleBottomDock: () => void;
+  /** Clamped to BOTTOM_DOCK_MIN…BOTTOM_DOCK_MAX. */
+  setBottomDockHeight: (height: number) => void;
   setDensity: (density: Density) => void;
   setSettingsOpen: (open: boolean) => void;
   /** Open a file dialog. Ignored while another dialog is open (no stacking). */
@@ -101,6 +115,9 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
   selected: [],
   rightDockTab: 'properties',
   leftRailCollapsed: false,
+  bottomPanel: 'timeline',
+  bottomDockCollapsed: false,
+  bottomDockHeight: BOTTOM_DOCK_DEFAULT,
   density: loadDensity(),
   settingsOpen: false,
   fileDialog: null,
@@ -126,6 +143,9 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
   },
   setRightDockTab: (rightDockTab) => set({ rightDockTab }),
   toggleLeftRail: () => set({ leftRailCollapsed: !get().leftRailCollapsed }),
+  setBottomPanel: (bottomPanel) => set({ bottomPanel, bottomDockCollapsed: false }),
+  toggleBottomDock: () => set({ bottomDockCollapsed: !get().bottomDockCollapsed }),
+  setBottomDockHeight: (h) => set({ bottomDockHeight: Math.round(Math.min(BOTTOM_DOCK_MAX, Math.max(BOTTOM_DOCK_MIN, Number.isFinite(h) ? h : BOTTOM_DOCK_DEFAULT))) }),
   setDensity: (density) => {
     if (!DENSITIES.includes(density)) return;
     try {

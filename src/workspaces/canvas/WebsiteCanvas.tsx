@@ -3,7 +3,7 @@
  * reordering and the desktop / tablet / mobile frames. Element details are
  * edited in Properties (ElementProperties).
  */
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { ChevronDown, ChevronUp, Copy, LayoutTemplate, Monitor, Plus, Smartphone, Tablet, Trash2, Pencil, FilePlus2, Sparkles } from 'lucide-react';
 import type { BreakpointKey, ElementType } from '../../core/document/types';
 import { BREAKPOINT_WIDTHS } from '../../core/document/types';
@@ -19,6 +19,7 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { cn } from '../../ui/cn';
 import { EmptyWorkspaceScreen } from '../empty/EmptyWorkspaceScreen';
+import { droppedPreset, insertSectionPreset, isPresetDrag } from '../../presets/presetActions';
 import {
   activePage,
   addElementOfType,
@@ -35,7 +36,20 @@ const EMPTY: string[] = [];
 const ADDABLE: ElementType[] = ['section', 'container', 'heading', 'text', 'image', 'button', 'link', 'navigation', 'card', 'scene3d', 'video', 'spacer'];
 const BP_ICONS = { desktop: Monitor, tablet: Tablet, mobile: Smartphone } as const;
 
+/**
+ * Where a section preset dropped at `clientY` over `target` goes: before
+ * or after the top-level section under the cursor (end of page otherwise).
+ */
+export function canvasDropPoint(target: Element | null, clientY: number): { elementId: string | null; after: boolean } {
+  let top = target?.closest('[data-element-id]') ?? null;
+  for (let up = top?.parentElement?.closest('[data-element-id]'); up; up = up.parentElement?.closest('[data-element-id]')) top = up;
+  if (!top) return { elementId: null, after: true };
+  const r = top.getBoundingClientRect();
+  return { elementId: top.getAttribute('data-element-id'), after: clientY > r.top + r.height / 2 };
+}
+
 export function WebsiteCanvas() {
+  const [dropping, setDropping] = useState(false);
   const doc = useDocumentStore((s) => s.document);
   useEditorStore((s) => s.activePageId);
   const breakpoint = useEditorStore((s) => s.breakpoint);
@@ -146,11 +160,32 @@ export function WebsiteCanvas() {
         </select>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto bg-canvas p-6 outline-none" tabIndex={0} onKeyDown={onKey} onClick={() => select(null)}>
+      <div
+        className={cn('min-h-0 flex-1 overflow-auto bg-canvas p-6 outline-none', dropping && 'ring-2 ring-inset ring-accent')}
+        tabIndex={0}
+        onKeyDown={onKey}
+        onClick={() => select(null)}
+        onDragOver={(e: DragEvent) => {
+          if (!isPresetDrag(e.dataTransfer)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          setDropping(true);
+        }}
+        onDragLeave={(e: DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+        }}
+        onDrop={(e: DragEvent) => {
+          setDropping(false);
+          if (!isPresetDrag(e.dataTransfer)) return;
+          e.preventDefault();
+          const preset = droppedPreset(e.dataTransfer, ['section']);
+          if (preset) insertSectionPreset(preset.id, canvasDropPoint(e.target as Element, e.clientY));
+        }}
+      >
         {page.root.length === 0 ? (
           <div className="mx-auto flex max-w-md flex-col items-center gap-3 pt-16 text-center text-sm text-text-muted" onClick={(e) => e.stopPropagation()}>
             <LayoutTemplate size={44} strokeWidth={1.25} />
-            <p>This page is empty. Add a section, or start from a simple layout you can edit.</p>
+            <p>This page is empty. Add a section, start from a simple layout you can edit, or drag a section preset here from the Presets rail.</p>
             <div className="flex gap-2">
               <Button variant="primary" onClick={() => addElementOfType('section')}>
                 <Plus size={14} /> Add section
