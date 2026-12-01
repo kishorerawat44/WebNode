@@ -310,6 +310,7 @@ The canvas uses a visual layout model; users do not write CSS. The selected cont
 - **Animation track/keyframe:** target/property binding, timing, value, interpolation/easing, curve handles, track visibility/lock, and loop settings as supported by the approved animation scope.
 - **Asset:** file/type/size, preview, metadata, relink/replace, and optimization status.
 - **Field types:** number/unit inputs, text, color, dropdown, slider, toggle, asset picker, segmented control, and vector fields. Numeric fields support scrubbing when appropriate; all edits are undoable.
+  > *Implementation (2026-11-30):* number fields scrub by click-and-drag left/right on the label **or** the field (cursor ↔). The drag starts after 3 px; a click without movement focuses the field for typing, and a focused field behaves as a normal text box. Shift = 10× faster, Alt = 10× finer, and each drag is one undo step. Website style fields scrub when the value is a single number with a unit (`24px`, `50%`, `1.2em`, `0.8`); padding and margin show Top / Right / Bottom / Left boxes that write the shorthand at the active breakpoint. 3D Scale has a lock button (an editor preference, not saved in the project): with it on, changing one axis scales all three proportionally.
 - **No selection:** helpful context and shortcuts. Every field writes to the document model; no local-only UI state may masquerade as document data.
 
 ### 5.8 Preview Mode

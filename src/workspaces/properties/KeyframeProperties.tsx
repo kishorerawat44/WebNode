@@ -6,7 +6,7 @@ import { findObject } from '../../core/document/queries';
 import { propertyDef } from '../../runtime/properties';
 import { EASING_LABELS } from '../../runtime/timeline';
 import { NumberField, Row, Section, SelectField } from '../../ui/fields';
-import { setKeyTime, setKeyValue, setKeysInterpolation } from '../timeline/timelineActions';
+import { previewKeyValue, setKeyTime, setKeyValue, setKeysInterpolation } from '../timeline/timelineActions';
 
 export function KeyframeProperties({ doc, ids }: { doc: ProjectDocument; ids: string[] }) {
   const locs = ids.map((id) => keyframeLocation(doc, id)).filter((l) => l !== undefined);
@@ -28,7 +28,7 @@ export function KeyframeProperties({ doc, ids }: { doc: ProjectDocument; ids: st
               <NumberField label="Keyframe time" value={first.key.time} min={0} max={doc.animations.duration} onCommit={(v) => setKeyTime(first.key.id, v)} />
             </Row>
             <Row label="Value">
-              <NumberField label="Keyframe value" value={first.key.value} onCommit={(v) => setKeyValue(first.key.id, v)} />
+              <NumberField label="Keyframe value" value={first.key.value} onPreview={(v) => previewKeyValue(first.key.id, v)} onCommit={(v) => setKeyValue(first.key.id, v)} />
             </Row>
           </>
         )}

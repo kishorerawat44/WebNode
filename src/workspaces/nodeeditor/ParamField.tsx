@@ -57,6 +57,7 @@ export function ParamField({ nodeId, spec, value }: ParamFieldProps) {
           max={spec.max}
           step={spec.step}
           integer={spec.integer}
+          onPreview={(v) => previewParam(nodeId, spec.id, v)}
           onCommit={(v) => setParam(nodeId, spec.id, v)}
         />
       );
@@ -84,7 +85,9 @@ export function ParamField({ nodeId, spec, value }: ParamFieldProps) {
             value={v}
             min={spec.min}
             max={spec.max}
+            step={spec.step}
             integer={spec.integer}
+            onPreview={(n) => previewParam(nodeId, spec.id, n)}
             onCommit={(n) => setParam(nodeId, spec.id, n)}
           />
         </div>
@@ -171,7 +174,7 @@ export function InlineInput({ nodeId, portId, label, type, value }: { nodeId: st
     );
   }
   if (type === 'float') {
-    return <NumberField label={label} value={typeof value === 'number' ? value : 0} onCommit={(v) => setParam(nodeId, portId, v)} className="w-16" />;
+    return <NumberField label={label} value={typeof value === 'number' ? value : 0} onPreview={(v) => previewParam(nodeId, portId, v)} onCommit={(v) => setParam(nodeId, portId, v)} className="w-16" />;
   }
   const n = SIZE[type] ?? 3;
   const arr = Array.isArray(value) ? value : Array.from({ length: n }, () => (typeof value === 'number' ? value : 0));
@@ -183,6 +186,11 @@ export function InlineInput({ nodeId, portId, label, type, value }: { nodeId: st
           label={`${label} ${'xyzw'[i]}`}
           value={c}
           className="w-10 px-1"
+          onPreview={(v) => {
+            const next = [...arr.slice(0, n)];
+            next[i] = v;
+            previewParam(nodeId, portId, next);
+          }}
           onCommit={(v) => {
             const next = [...arr.slice(0, n)];
             next[i] = v;

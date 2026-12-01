@@ -6,7 +6,7 @@
 import type { WebElement } from '../../core/document/types';
 import { NumberField, Row, Section, SelectField } from '../../ui/fields';
 import { MOTION_LABELS, MOTION_PRESETS, elementMotion, isLoopPreset } from '../../website/motion';
-import { setElementProp } from './canvasActions';
+import { previewElementProp, setElementProp } from './canvasActions';
 
 export function MotionSection({ el }: { el: WebElement }) {
   const m = elementMotion(el);
@@ -32,10 +32,10 @@ export function MotionSection({ el }: { el: WebElement }) {
             </Row>
           )}
           <Row label="Delay (ms)">
-            <NumberField label="Animation delay" value={m.delay} min={0} max={10000} step={50} integer onCommit={(v) => setElementProp(el.id, 'motionDelay', v)} />
+            <NumberField label="Animation delay" value={m.delay} min={0} max={10000} step={10} integer onPreview={(v) => previewElementProp(el.id, 'motionDelay', v)} onCommit={(v) => setElementProp(el.id, 'motionDelay', v)} />
           </Row>
           <Row label="Duration (ms)">
-            <NumberField label="Animation duration" value={m.duration} min={100} max={20000} step={50} integer onCommit={(v) => setElementProp(el.id, 'motionDuration', v)} />
+            <NumberField label="Animation duration" value={m.duration} min={100} max={20000} step={10} integer onPreview={(v) => previewElementProp(el.id, 'motionDuration', v)} onCommit={(v) => setElementProp(el.id, 'motionDuration', v)} />
           </Row>
           <p className="text-[11px] text-text-muted">Plays in Preview and the exported site (not on the editing canvas). Visitors who prefer reduced motion see no animation.</p>
         </>

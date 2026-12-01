@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 471/471 tests in 50 files pass.
+- `vitest run`: 483/483 tests in 52 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -52,6 +52,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Materials: colour, metalness, roughness, opacity, emissive, texture, normal map, UV | TESTED | `sceneGraph.ts`, `ObjectProperties.tsx` | `scene.test.ts`, `scene3d.test.tsx`, `workflows.test.ts` | — |
 | Lights (5 types) with shadows | TESTED | `sceneGraph.ts` | `scene.test.ts` | — |
 | Cameras: FOV, near/far, presets, active camera, keyframes | TESTED | `sceneGraph.ts`, `viewportView.ts` | `scene.test.ts`, `Timeline.test.tsx` | — |
+| Drag-to-scrub number fields (label or field; 3 px threshold, click to type, Shift ×10 / Alt ×0.1, one undo step per drag) and Scale lock (proportional X/Y/Z, editor-wide, not saved) | TESTED (jsdom) | `src/ui/scrub.ts`, `src/ui/fields.tsx`, `ObjectProperties.tsx`, `sceneActions.ts` | `scrub.test.tsx` (6) | Also on node params, keyframe value and element motion delay/duration. Timeline duration/fps, keyframe time and export settings are type-only. Not tried with a real mouse yet |
 
 ## Phase D — Assets
 
@@ -86,6 +87,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 |---|---|---|---|---|
 | Pages, sections, containers, text, headings, images, buttons, links, nav, cards, 3D sections, video, spacers | TESTED | `src/website/*`, `src/workspaces/canvas/*` | `website.test.tsx` (9) | Video by URL only |
 | Flex/grid, spacing, typography, desktop/tablet/mobile overrides | TESTED | `styleKeys.ts`, `ElementProperties.tsx` | `website.test.tsx` | — |
+| Style scrubbing: single-number values (px, %, em, rem, vh, vw, unitless) drag on label or field; padding/margin as Top/Right/Bottom/Left boxes | TESTED (jsdom) | `src/website/cssNumber.ts`, `StyleInputs.tsx` | `cssNumber.test.tsx` (6) | Sides are stored as the existing `padding`/`margin` shorthand (no new style keys). Values such as `auto`, `calc()`, gradients and shadows stay text; a shorthand that can't be split (`calc()`, `var()`) stays one text field |
 | Site theme | TESTED | `SiteThemeSection.tsx`, `themeVars.ts` | `website.test.tsx`, `motion.test.ts` | Theme colours are CSS variables (`var(--nw-accent)`, `--nw-text`, `--nw-bg`) usable in element styles |
 | Element motion: entrance (fade/slide/zoom/blur), loop (float/pulse/sway), on load or on scroll, delay/duration, reduced-motion aware | TESTED | `src/website/motion.ts`, `MotionSection.tsx`, `siteHtml.ts` | `motion.test.ts` (6), `website.test.tsx` | Pure CSS. Scroll trigger needs `animation-timeline` support (Chromium/WebView2, Safari 26+); otherwise it plays on load. Not shown on the editing canvas |
 | Drag-and-drop reordering on canvas/outline | NOT STARTED | — | — | Reorder with buttons or Alt+↑/↓ |
@@ -130,7 +132,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 471 tests in 50 files |
+| Unit, component and integration suites | TESTED | 483 tests in 52 files |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |

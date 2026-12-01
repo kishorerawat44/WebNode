@@ -118,6 +118,14 @@ export function setElementProp(id: string, key: string, value: string | number |
   });
 }
 
+/** Live version of setElementProp for scrubbing (inside a beginEdit/commitEdit gesture). */
+export function previewElementProp(id: string, key: string, value: string | number | boolean): void {
+  useDocumentStore.getState().previewEdit((d) => {
+    const f = findElement(d, id);
+    if (f) f.element.props[key] = value;
+  });
+}
+
 export function updateElement(id: string, patch: { name?: string; visible?: boolean; locked?: boolean }): void {
   useDocumentStore.getState().updateDocument((d) => {
     const f = findElement(d, id);
@@ -133,6 +141,14 @@ export function setStyle(id: string, key: string, value: string | undefined, bp:
   });
   if (!ok) useToastStore.getState().push('error', `“${value}” is not an allowed CSS value.`);
   return ok;
+}
+
+/** Live version of setStyle for scrubbing (inside a beginEdit/commitEdit gesture); invalid values are ignored. */
+export function previewStyle(id: string, key: string, value: string | undefined, bp: BreakpointKey = useEditorStore.getState().breakpoint): void {
+  useDocumentStore.getState().previewEdit((d) => {
+    const f = findElement(d, id);
+    if (f) setElementStyle(f.element, bp, key, value);
+  });
 }
 
 export function createPageNamed(name: string): void {
