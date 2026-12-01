@@ -132,7 +132,7 @@ All interactive components implement: **default · hover · active · focus (acc
 ```
 
 - **Top bar:** brand, project selector, workspace tabs (always visible — one click to switch), undo/redo, save status, settings.
-- **Left rail:** context-sensitive tool buttons for the active workspace (e.g., in 3D: Move/Rotate/Scale/Frame; in Timeline: play controls; in Nodes: add-node, group, fit). Collapses to icon-only; expands to icon + label.
+- **Left rail:** context-sensitive tool buttons for the active workspace (e.g., in 3D: Move/Rotate/Scale/Frame; in Timeline: play controls; in Nodes: add-node, group, fit). Collapses to icon-only; expands to icon + label. *As built (2026-11-30):* the workspace tools live in each workspace's toolbar. The left rail holds the **Presets** library, opened on the presets that fit the active workspace (`docs/PRESETS.md`).
 - **Bottom dock:** contextual panels (timeline, node editor, validation output). Tabbed, dockable.
 - **Right dock:** Properties (always present when something is selected), Outline (scene/section tree), Assets (when useful). Tabbed, dockable, collapsible.
 - **Status bar:** current selection type, viewport stats (Phase 8+), validation summary, unsaved indicator.

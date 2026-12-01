@@ -178,6 +178,7 @@ The MVP is a working vertical slice: Phases 1–21 trimmed to essentials. Full d
 - **Subphases:** project templates (landing, portfolio, product showcase); effect preset library (curated real node graphs); template/preset browser. Resolve preset storage format (`ARCHITECTURE.md` §10, decision #5).
 - **Exit criteria:** templates create full working projects; presets apply as real graphs.
 - **Depends on:** Phase 21. **Effort:** M.
+- **Status (2026-11-30):** first slice built. It has a Presets rail with drag-and-drop: 14 website sections onto the Canvas, 8 3D presets into the viewport, and 5 interaction graphs onto objects or the node graph. It also has one project template, the 10-page *NOVA Orb* product-launch demo with bundled images. Built-in presets are stored as TypeScript modules (decision #5, see `docs/PRESETS.md`). Still open: the landing/portfolio templates, the effect preset library (it waits for the Phase 16 effects) and user-saved presets.
 
 ### Phase 24 — Testing and debugging
 - **Goal:** Comprehensive quality assurance pass.

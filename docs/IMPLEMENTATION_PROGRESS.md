@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 444/444 tests in 47 files pass.
+- `vitest run`: 466/466 tests in 49 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -117,15 +117,23 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection, top-bar AI Chat button, MCP config panel) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src/workspaces/chat/McpConnectInfo.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (8) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
 | MCP server (stdio and Streamable HTTP, protocol 2024-11-05 … 2025-11-25) | TESTED | `src/agent/mcp/*`, `vite.mcp.config.ts` | `mcp/server.test.ts` (8) | Tools only (no resources/prompts). Edits the project file; the open editor does not live-reload. Real MCP clients not exercised |
 
+## Phase L — Presets and templates (ROADMAP Phase 23, first slice)
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Preset library: 14 sections, 8 3D presets, 5 interactions; each apply is validated and is one undo step | TESTED | `src/presets/*` | `presets.test.ts` (13) | Built-in presets only; you cannot save your own yet |
+| Presets rail with drag-and-drop onto the Canvas (before/after a section), the 3D viewport (ground point under the cursor, or the object for interactions) and the node graph (at the drop point, or the target dialog), plus a + fallback | TESTED (jsdom) | `src/shell/PresetLibrary.tsx`, `src/shell/LeftRail.tsx`, `WebsiteCanvas.tsx`, `Viewport3D.tsx`, `viewportDrop.ts`, `ViewportCanvas.tsx`, `NodeEditorWorkspace.tsx` | `presetsUi.test.tsx` (9), `Shell.test.tsx` | Real HTML5 drag-and-drop (browser, Tauri on Windows) and the WebGL ground/object probe are not verified |
+| NOVA Orb demo project from New Project: 10 pages, 3D hero, 12 s timeline loop, hover and scroll interactions, 10 bundled JPGs (1.2 MB) | TESTED | `src/presets/demo/*`, `NewProjectDialog.tsx`, `fileActions.ts`, `documentStore.ts` (`createProject(name, build?)`), `src-tauri/tauri.conf.json` (`connect-src 'self'`) | `presets.test.ts`, `presetsUi.test.tsx` | Visual result not checked in a browser. Images are AI-generated. The demo builder is lazy-loaded; the presets add about 63 kB (19 kB gzip) to the main chunk |
+
 ## Phase K — QA
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 444 tests in 47 files |
+| Unit, component and integration suites | TESTED | 466 tests in 49 files |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |
-| Performance | IMPLEMENTED | Resources are disposed (`SceneGraph.dispose`, tested). GLTFLoader, the assistant and the runtime are lazy. The main chunk is ≈1.2 MB (361 kB gzip), ViewportCanvas is 236 kB and three.js is a shared 365 kB chunk |
+| Performance | IMPLEMENTED | Resources are disposed (`SceneGraph.dispose`, tested). GLTFLoader, the assistant and the runtime are lazy. The main chunk is ≈1.37 MB (414 kB gzip; it was 1.31 MB / 395 kB before the presets), ViewportCanvas is 236 kB and three.js is a shared 365 kB chunk |
 
 ## Known bugs and risks
 

@@ -9,10 +9,10 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { cn } from '../../ui/cn';
 
-export function TemplatesDialog({ origin, onClose }: { origin: Vec2; onClose: () => void }) {
+export function TemplatesDialog({ origin, onClose, initialTemplateId }: { origin: Vec2; onClose: () => void; initialTemplateId?: string }) {
   const doc = useDocumentStore((s) => s.document);
   const selection = useSessionStore((s) => s.selection);
-  const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
+  const [templateId, setTemplateId] = useState(TEMPLATES.some((t) => t.id === initialTemplateId) ? initialTemplateId! : TEMPLATES[0].id);
   const template = TEMPLATES.find((t) => t.id === templateId)!;
   const targets = useMemo(() => (doc ? templateTargets(doc, template.target) : []), [doc, template]);
   const preferred = selection?.kind === 'object' && targets.some((o) => o.id === selection.id) ? selection.id : targets[0]?.id;

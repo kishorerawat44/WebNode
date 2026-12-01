@@ -9,7 +9,7 @@
  */
 import '@xyflow/react/dist/style.css';
 import './nodeEditor.css';
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -49,6 +49,7 @@ import { ContextMenu, type MenuEntry } from '../../ui/ContextMenu';
 import { IconButton } from '../../ui/IconButton';
 import { cn } from '../../ui/cn';
 import { EmptyWorkspaceScreen } from '../empty/EmptyWorkspaceScreen';
+import { droppedPreset, insertInteractionPreset, isPresetDrag, selectedInteractionTarget } from '../../presets/presetActions';
 import {
   addComment,
   addNode,
@@ -218,6 +219,27 @@ function NodeEditorCanvas() {
   }, []);
 
   const [templateAt, setTemplateAt] = useState<Vec2 | null>(null);
+  const [templateId, setTemplateId] = useState<string | undefined>(undefined);
+  const [dropping, setDropping] = useState(false);
+  /** Interaction preset dropped on the graph: insert for the selected object, or ask for the target. */
+  const onPresetDrop = useCallback(
+    (e: DragEvent) => {
+      setDropping(false);
+      if (!isPresetDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      const preset = droppedPreset(e.dataTransfer, ['interaction']);
+      if (!preset || preset.kind !== 'interaction') return;
+      const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      const at = Number.isFinite(p.x) && Number.isFinite(p.y) ? p : { x: 0, y: 0 };
+      const target = selectedInteractionTarget(preset.id);
+      if (target) insertInteractionPreset(preset.id, target, at);
+      else {
+        setTemplateId(preset.templateId);
+        setTemplateAt(at);
+      }
+    },
+    [flow],
+  );
   const centerFlow = useCallback((): Vec2 => {
     const rect = wrapper.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
@@ -332,7 +354,16 @@ function NodeEditorCanvas() {
         </IconButton>
       </div>
 
-      {templateAt && <TemplatesDialog origin={templateAt} onClose={() => setTemplateAt(null)} />}
+      {templateAt && (
+        <TemplatesDialog
+          origin={templateAt}
+          initialTemplateId={templateId}
+          onClose={() => {
+            setTemplateAt(null);
+            setTemplateId(undefined);
+          }}
+        />
+      )}
       <div className="flex min-h-0 flex-1">
         {view.paletteOpen && (
           <aside className="w-56 shrink-0 border-r border-border-base bg-panel" aria-label="Node palette">
@@ -341,8 +372,18 @@ function NodeEditorCanvas() {
         )}
         <div
           ref={wrapper}
-          className="relative min-w-0 flex-1"
+          className={cn('relative min-w-0 flex-1', dropping && 'ring-2 ring-inset ring-accent')}
           tabIndex={0}
+          onDragOver={(e: DragEvent) => {
+            if (!isPresetDrag(e.dataTransfer)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            setDropping(true);
+          }}
+          onDragLeave={(e: DragEvent) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+          }}
+          onDrop={onPresetDrop}
           onKeyDown={onKeyDown}
           onPointerMove={(e) => {
             pointer.current = { x: e.clientX, y: e.clientY };

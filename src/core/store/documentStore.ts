@@ -91,8 +91,12 @@ interface DocumentStoreState {
   canUndo: boolean;
   canRedo: boolean;
 
-  /** Create a new project, persist it (desktop: asks where), and open it. */
-  createProject: (name: string) => Promise<FileOpResult>;
+  /**
+   * Create a new project, persist it (desktop: asks where), and open it.
+   * `build` makes the starting document from the name (default: an empty
+   * project; the demo template passes its builder, docs/PRESETS.md).
+   */
+  createProject: (name: string, build?: (name: string) => ProjectDocument | Promise<ProjectDocument>) => Promise<FileOpResult>;
   /** Open a stored project by reference (Dashboard). */
   openProject: (ref: ProjectRef) => Promise<FileOpResult>;
   /** "Open…": let the user pick a project file, then open it. */
@@ -172,11 +176,11 @@ export const useDocumentStore = create<DocumentStoreState>((set, get) => {
     canUndo: false,
     canRedo: false,
 
-    async createProject(name) {
+    async createProject(name, build) {
       if (get().busy) return 'unavailable';
       set({ busy: 'creating', loadError: null });
       try {
-        const doc = createEmptyProject(name);
+        const doc = build ? await build(name) : createEmptyProject(name);
         const ref = await getBackend().createProject(doc.meta.name, doc);
         if (!ref) {
           set({ busy: null });

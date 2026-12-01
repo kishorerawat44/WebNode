@@ -242,7 +242,7 @@ These decisions were made in Phase 1 and remain canonical; they are referenced h
 - **CSP:** enabled (was `null`). Production policy (`src-tauri/tauri.conf.json` → `app.security.csp`):
   - `default-src`, `script-src` and `style-src` are `'self'`.
   - `img-src 'self' data: blob:` and `font-src 'self' data:`.
-  - `connect-src ipc: http://ipc.localhost`.
+  - `connect-src 'self' ipc: http://ipc.localhost` (plus the AI-provider and web-tool origins documented in `docs/AI_ASSISTANT.md` / `docs/MCP_AND_CHAT.md`). `'self'` lets the app read files bundled with itself, e.g. the demo project images (`docs/PRESETS.md`).
   - `object-src`, `form-action` and `frame-src` are `'none'`; `base-uri 'self'`.
   - **No `unsafe-inline` or `unsafe-eval`.** Tauri adds nonces/hashes for its own injected scripts at build time.
   - `devCsp` additionally allows inline scripts/styles and the Vite dev server (HMR) — dev only.
