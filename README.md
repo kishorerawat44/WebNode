@@ -14,7 +14,7 @@ Stack: Tauri 2, React 19, TypeScript, Vite, Three.js / React Three Fiber, @xyflo
 | Website builder | Pages, sections, containers, headings, text, images, buttons, links, navigation, cards, 3D sections, video, spacers. Flex/grid layout, spacing, typography, desktop/tablet/mobile overrides, site theme |
 | 3D editor | Primitives, text, GLB/glTF models, materials (colour, metalness, roughness, opacity, emissive, texture, normal map, UV), lights with shadows, cameras, gizmos, hierarchy |
 | Assets | PNG, JPG, WebP, SVG, GLB, glTF import (picker or drag and drop), thumbnails, metadata, deduplication by SHA-256, replace, delete |
-| Timeline | Keyframes for transforms, camera, material, light, visibility and opacity. Easing, loop, speed, scrubbing |
+| Timeline | Keyframes for transforms, camera, material, light, visibility and opacity. Easing, loop, speed, scrubbing. Docked under the Canvas, 3D, Node Graph and Assets workspaces, so you can scrub and play while you watch the scene |
 | Node editor | 37 typed nodes (inputs, logic, animation, outputs), validated wires, live values, comments, minimap, templates |
 | Presets and demo | Presets rail: drag 14 website sections onto the Canvas, 8 3D presets (orb device, interactive cube, floating shapes, lighting, …) into the 3D view, and 5 interaction graphs onto objects or the node graph. New Project → *NOVA Orb demo site*: a finished 10-page 3D product launch with images, to learn from (`docs/PRESETS.md`) |
 | Interactions | Click, hover, pointer, drag, keyboard, scroll and timers, driving the scene in Play mode, Preview and the exported site |

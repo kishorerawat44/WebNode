@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 466/466 tests in 49 files pass.
+- `vitest run`: 471/471 tests in 50 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -69,6 +69,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Tracks; keyframe add (button or lane double-click), select, move, delete | TESTED | `timelineActions.ts`, `trackOps.ts` | `Timeline.test.tsx` | — |
 | Easings and loop | TESTED | `src/core/animation/*` | `Timeline.test.tsx` | No curve editor |
 | Animates transform, camera, material, light, visibility, opacity | TESTED | `properties.ts`, `sceneRuntime.ts` | `Timeline.test.tsx`, `scene.test.ts` | Colours only through nodes |
+| Docked Timeline (bottom panel under Canvas, 3D, Node Graph and Assets; Timeline/Validation tabs, collapse, resize) | TESTED (jsdom) | `src/shell/BottomDock.tsx`, `sessionStore.ts` | `BottomDock.test.tsx` (5), `Shell.test.tsx` | The Canvas shows 3D sections as placeholders, so the timeline animation is visible in the 3D view (and Preview), not on the Canvas. Website motion is not on the timeline. Dock size is not remembered between sessions |
 
 ## Phase F — Interactions
 
@@ -129,7 +130,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 466 tests in 49 files |
+| Unit, component and integration suites | TESTED | 471 tests in 50 files |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |
