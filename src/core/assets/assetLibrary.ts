@@ -126,6 +126,7 @@ export function removeAssetsFromDocument(doc: ProjectDocument, ids: Iterable<str
   for (const o of doc.scene.objects) {
     if (o.material?.map && set.has(o.material.map)) o.material.map = null;
     if (o.material?.normalMap && set.has(o.material.normalMap)) o.material.normalMap = null;
+    if (o.material?.lightMap && set.has(o.material.lightMap)) o.material.lightMap = null;
     if (o.parent && removedModels.has(o.parent)) o.parent = null;
   }
   doc.scene.objects = doc.scene.objects.filter((o) => !removedModels.has(o.id));

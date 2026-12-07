@@ -8,7 +8,7 @@ import type { ProjectDocument, Vec3 } from '../core/document/types';
 import type { ElementSpec } from '../agent/tools';
 import type { TemplateTarget } from '../engine/templates';
 
-export type PresetKind = 'section' | 'object3d' | 'interaction';
+export type PresetKind = 'section' | 'object3d' | 'lighting' | 'interaction';
 
 interface PresetBase {
   id: string;
@@ -37,4 +37,14 @@ export interface InteractionPreset extends PresetBase {
   target: TemplateTarget;
 }
 
-export type Preset = SectionPreset | ScenePreset | InteractionPreset;
+/**
+ * Lighting & Glow (docs/LIGHTING.md): sets the scene environment (fog,
+ * glow, exposure) and/or adds light fixtures, dropped in the 3D viewport.
+ */
+export interface LightingPreset extends PresetBase {
+  kind: 'lighting';
+  /** Edits the draft document; returns created root object ids (may be empty for mood-only presets). */
+  build: (doc: ProjectDocument, at: Vec3) => string[];
+}
+
+export type Preset = SectionPreset | ScenePreset | LightingPreset | InteractionPreset;

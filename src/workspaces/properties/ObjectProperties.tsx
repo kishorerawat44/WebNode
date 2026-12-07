@@ -1,7 +1,7 @@
 /** Typed inspector for a 3D scene object (transform, geometry, material, light, camera, text, model). */
 import type { ReactNode } from 'react';
 import { Diamond, Link2, Unlink2 } from 'lucide-react';
-import type { ProjectDocument, SceneObject } from '../../core/document/types';
+import type { Material, ProjectDocument, SceneObject } from '../../core/document/types';
 import { descendantIds } from '../../core/document/queries';
 import { useEditorStore } from '../../core/store/editorStore';
 import { CheckField, ColorField, NumberField, Row, ScrubLabel, Section, SelectField, TextField } from '../../ui/fields';
@@ -33,8 +33,8 @@ function KeyButton({ obj, path, value }: { obj: SceneObject; path: string; value
   );
 }
 
-function Num({ obj, path, label, step = 0.01, min, max, integer, scale = 1 }: { obj: SceneObject; path: string; label: string; step?: number; min?: number; max?: number; integer?: boolean; scale?: number }) {
-  const raw = Number(get(obj, path) ?? 0);
+function Num({ obj, path, label, step = 0.01, min, max, integer, scale = 1, fallback = 0 }: { obj: SceneObject; path: string; label: string; step?: number; min?: number; max?: number; integer?: boolean; scale?: number; fallback?: number }) {
+  const raw = Number(get(obj, path) ?? fallback);
   const shown = raw * scale;
   return (
     <Row
@@ -142,6 +142,66 @@ function AssetSelect({ doc, value, label, kind, onCommit }: { doc: ProjectDocume
         ))}
       </select>
     </Row>
+  );
+}
+
+const PATTERN_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'dots', label: 'LED dots' },
+  { value: 'grid', label: 'Grid' },
+  { value: 'lines', label: 'Lines' },
+];
+const RESOLUTIONS = ['256', '512', '1024', '2048'].map((v) => ({ value: v, label: `${v} px` }));
+
+/** Lighting & Glow library: baked lightmap, LED / emissive pattern, reflection (docs/LIGHTING.md). */
+function MaterialLightingSection({ doc, obj, m }: { doc: ProjectDocument; obj: SceneObject; m: Material }) {
+  const pattern = m.emissivePattern ?? null;
+  const reflection = m.reflection ?? null;
+  const isPlane = obj.geometry?.type === 'plane';
+  return (
+    <Section title="Lighting & glow">
+      <AssetSelect doc={doc} kind="image" label="Lightmap" value={m.lightMap ?? null} onCommit={(v) => setObjectProp(obj.id, 'material.lightMap', v)} />
+      {m.lightMap && <Num obj={obj} path="material.lightMapIntensity" label="Lightmap ×" min={0} max={10} fallback={1} />}
+      {m.type === 'standard' && (
+        <>
+          <Row label="Glow pattern">
+            <SelectField
+              label="Glow pattern"
+              value={pattern?.kind ?? ''}
+              options={PATTERN_OPTIONS}
+              onCommit={(v) => setObjectProp(obj.id, 'material.emissivePattern', v ? { kind: v, count: pattern?.count ?? 16, size: pattern?.size ?? 0.4 } : null)}
+            />
+          </Row>
+          {pattern && (
+            <>
+              <Num obj={obj} path="material.emissivePattern.count" label="Repeats" min={1} max={200} step={0.25} integer />
+              <Num obj={obj} path="material.emissivePattern.size" label="Lit size" min={0.05} max={1} />
+              {/^#0{6}$/i.test(m.emissive) && <p className="py-1 text-[11px] text-warning">Set an Emissive colour above: the pattern glows in that colour.</p>}
+            </>
+          )}
+        </>
+      )}
+      {isPlane && (
+        <>
+          <Row label="Reflective">
+            <CheckField label="Reflective" value={!!reflection} onCommit={(v) => setObjectProp(obj.id, 'material.reflection', v ? { strength: 0.5, resolution: 512 } : null)} />
+          </Row>
+          {reflection && (
+            <>
+              <Num obj={obj} path="material.reflection.strength" label="Mirror" min={0} max={1} />
+              <Row label="Sharpness">
+                <SelectField
+                  label="Reflection resolution"
+                  value={String(reflection.resolution)}
+                  options={RESOLUTIONS}
+                  onCommit={(v) => setObjectProp(obj.id, 'material.reflection.resolution', Number(v))}
+                />
+              </Row>
+            </>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -271,6 +331,8 @@ export function ObjectProperties({ doc, obj }: { doc: ProjectDocument; obj: Scen
         </Section>
       )}
 
+      {m && obj.kind === 'mesh' && <MaterialLightingSection doc={doc} obj={obj} m={m} />}
+
       {l && (
         <Section title="Light">
           <Color obj={obj} path="light.color" label="Color" />
@@ -286,6 +348,13 @@ export function ObjectProperties({ doc, obj }: { doc: ProjectDocument; obj: Scen
             <>
               <Num obj={obj} path="light.angle" label="Angle (°)" min={1} max={90} step={0.5} scale={DEG} />
               <Num obj={obj} path="light.penumbra" label="Penumbra" min={0} max={1} />
+            </>
+          )}
+          {l.type === 'area' && (
+            <>
+              <Num obj={obj} path="light.width" label="Width" min={0.01} max={100} step={0.05} fallback={2} />
+              <Num obj={obj} path="light.height" label="Height" min={0.01} max={100} step={0.05} fallback={1} />
+              <p className="py-1 text-[11px] text-text-muted">Shines from one side (the yellow rectangle) along its local −Z. Lights Standard materials only and casts no shadows.</p>
             </>
           )}
         </Section>

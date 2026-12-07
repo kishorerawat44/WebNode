@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 483/483 tests in 52 files pass.
+- `vitest run`: 510/510 tests in 53 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -128,11 +128,21 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Presets rail with drag-and-drop onto the Canvas (before/after a section), the 3D viewport (ground point under the cursor, or the object for interactions) and the node graph (at the drop point, or the target dialog), plus a + fallback | TESTED (jsdom) | `src/shell/PresetLibrary.tsx`, `src/shell/LeftRail.tsx`, `WebsiteCanvas.tsx`, `Viewport3D.tsx`, `viewportDrop.ts`, `ViewportCanvas.tsx`, `NodeEditorWorkspace.tsx` | `presetsUi.test.tsx` (9), `Shell.test.tsx` | Real HTML5 drag-and-drop (browser, Tauri on Windows) and the WebGL ground/object probe are not verified |
 | NOVA Orb demo project from New Project: 10 pages, 3D hero, 12 s timeline loop, hover and scroll interactions, 10 bundled JPGs (1.2 MB) | TESTED | `src/presets/demo/*`, `NewProjectDialog.tsx`, `fileActions.ts`, `documentStore.ts` (`createProject(name, build?)`), `src-tauri/tauri.conf.json` (`connect-src 'self'`) | `presets.test.ts`, `presetsUi.test.tsx` | Visual result not checked in a browser. Images are AI-generated. The demo builder is lazy-loaded; the presets add about 63 kB (19 kB gzip) to the main chunk |
 
+## Lighting & Glow library (approved 2026-11-30, `docs/LIGHTING.md`)
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Baked lightmaps (uv1, intensity), LED / glow patterns, reflective planes, area lights | TESTED (jsdom) | `src/runtime/three/{lighting,sceneGraph}.ts`, `ObjectProperties.tsx` | `lighting.test.ts`, `scene3d.test.tsx` | No reflection blur (resolution only). Area lights cast no shadows. Visual result not checked in a browser |
+| Glow (bloom), fog modes, height fog, exposure in the editor, Preview and export | TESTED (jsdom) | `lighting.ts`, `player.ts`, `ViewportCanvas.tsx`, `SceneEnvironmentSection.tsx`, `sceneActions.ts` | `lighting.test.ts`, `player.test.tsx`, `scene3d.test.tsx` | The WebGL output (bloom, fog shader) is unverified without a browser |
+| Lighting presets (6), AI `set_scene_settings` glow/fog, area light in the toolbar and AI tools, keyframes for area size and lightmap intensity | TESTED | `src/presets/lighting.ts`, `PresetLibrary.tsx`, `Viewport3D.tsx`, `src/agent/tools.ts`, `src/runtime/properties.ts` | `lighting.test.ts`, `tools.test.ts` | — |
+| Schema v3 (optional lighting fields) with the v2 → v3 migration | TESTED | `types.ts`, `migration.ts`, `validate.ts`, `documentStore.ts`, `browserBackend.ts` | `lighting.test.ts`, `foundation.test.ts` | — |
+| Zip import (meshopt, texture matching) and the Atrium demo | NOT STARTED | — | — | Needs the Atrium site zip re-uploaded |
+
 ## Phase K — QA
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 483 tests in 52 files |
+| Unit, component and integration suites | TESTED | 510 tests in 53 files |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |

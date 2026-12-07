@@ -289,10 +289,11 @@ export const browserBackend: StorageBackend = {
       // §8.3: before an older-format entry is overwritten with the current
       // format, keep a copy of the original as a separate project entry.
       const existing = await store().get(ref.id);
-      if (existing && storedSchemaVersion(existing.json) < DOCUMENT_SCHEMA_VERSION) {
+      const storedVersion = existing ? storedSchemaVersion(existing.json) : DOCUMENT_SCHEMA_VERSION;
+      if (existing && storedVersion < DOCUMENT_SCHEMA_VERSION) {
         const backupId = `${ref.id}${V1_BACKUP_SUFFIX}`;
         if (!(await store().get(backupId))) {
-          await store().put({ ref: { id: backupId, name: `${existing.ref.name} (v1 backup)` }, json: existing.json });
+          await store().put({ ref: { id: backupId, name: `${existing.ref.name} (v${Math.max(1, storedVersion)} backup)` }, json: existing.json });
         }
       }
       await store().put({ ref: { id: ref.id, name: doc.meta.name }, json: serializeDocument(doc) });

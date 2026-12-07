@@ -7,18 +7,20 @@ import type { Page, ProjectDocument, Vec2, Vec3 } from '../core/document/types';
 import { applyValidated, insertElementSpecs, ToolError } from '../agent/tools';
 import { parentOf } from '../website/elementOps';
 import { insertTemplate, templateTargets } from '../engine/templates';
-import type { InteractionPreset, Preset, PresetKind, ScenePreset, SectionPreset } from './types';
+import type { InteractionPreset, LightingPreset, Preset, PresetKind, ScenePreset, SectionPreset } from './types';
 import { SECTION_PRESETS } from './sections';
 import { OBJECT_PRESETS } from './objects3d';
 import { INTERACTION_PRESETS } from './interactions';
+import { LIGHTING_PRESETS } from './lighting';
 
 export type { Preset, PresetKind } from './types';
 
-export const PRESETS: readonly Preset[] = [...SECTION_PRESETS, ...OBJECT_PRESETS, ...INTERACTION_PRESETS];
+export const PRESETS: readonly Preset[] = [...SECTION_PRESETS, ...OBJECT_PRESETS, ...LIGHTING_PRESETS, ...INTERACTION_PRESETS];
 
 export const PRESET_KIND_LABELS: Readonly<Record<PresetKind, string>> = {
   section: 'Sections',
   object3d: '3D',
+  lighting: 'Lighting',
   interaction: 'Interactions',
 };
 
@@ -26,6 +28,7 @@ export const PRESET_KIND_LABELS: Readonly<Record<PresetKind, string>> = {
 export const PRESET_DROP_HINT: Readonly<Record<PresetKind, string>> = {
   section: 'Drop website sections on the Website Canvas.',
   object3d: 'Drop 3D presets in the 3D viewport.',
+  lighting: 'Drop lighting presets in the 3D viewport.',
   interaction: 'Drop interactions on a 3D object in the viewport, or on the node graph.',
 };
 
@@ -73,6 +76,12 @@ export function applySectionPreset(doc: ProjectDocument, presetId: string, pageI
 
 export function applyScenePreset(doc: ProjectDocument, presetId: string, at: Vec3 = { x: 0, y: 0, z: 0 }): Applied {
   const preset: ScenePreset = presetOf(presetId, 'object3d');
+  const { doc: next, result } = applyValidated(doc, (d) => preset.build(d, at));
+  return { doc: next, ids: result };
+}
+
+export function applyLightingPreset(doc: ProjectDocument, presetId: string, at: Vec3 = { x: 0, y: 0, z: 0 }): Applied {
+  const preset: LightingPreset = presetOf(presetId, 'lighting');
   const { doc: next, result } = applyValidated(doc, (d) => preset.build(d, at));
   return { doc: next, ids: result };
 }

@@ -12,8 +12,10 @@
  * Every three object carries `userData.nodewebId` for picking.
  */
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { Material as DocMaterial, Scene, SceneObject } from '../../core/document/types';
 import { resolveObject, type Overrides } from '../properties';
+import { createHeightFogUniforms, ensureAreaLights, normalizeReflection, patchSceneHeightFog, patternKey, patternTexture, type HeightFogUniforms } from './lighting';
 
 /** Resolves an asset id to a loadable URL (object URL / exported path). */
 export type AssetUrlResolver = (assetId: string) => string | undefined;
@@ -67,6 +69,7 @@ export function createGeometry(o: SceneObject): THREE.BufferGeometry {
 
 function disposeObject(root: THREE.Object3D): void {
   root.traverse((child) => {
+    if (child.userData.isReflector) (child as Reflector).dispose();
     const mesh = child as THREE.Mesh;
     mesh.geometry?.dispose?.();
     const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
@@ -106,6 +109,8 @@ export class SceneGraph {
   private overridden = new Set<string>();
   private readonly opts: SceneGraphOptions;
   private disposed = false;
+  /** Height fog values shared by every patched material (set by applySceneEnvironment). */
+  readonly heightFog: HeightFogUniforms = createHeightFogUniforms();
 
   constructor(options: SceneGraphOptions = {}) {
     this.opts = options;
@@ -163,6 +168,7 @@ export class SceneGraph {
       if (entry.obj.parent !== target) target.add(entry.obj);
     }
     this.overridden.clear();
+    patchSceneHeightFog(this.root, this.heightFog);
   }
 
   private isAncestor(obj: THREE.Object3D, maybeChild: THREE.Object3D): boolean {
@@ -179,6 +185,7 @@ export class SceneGraph {
     switch (o.kind) {
       case 'mesh': {
         obj = new THREE.Mesh(createGeometry(o), this.createMaterial(o.material));
+        if (o.geometry?.type === 'plane') obj.userData.reflectable = true;
         break;
       }
       case 'text': {
@@ -252,6 +259,7 @@ export class SceneGraph {
           }
         });
         holder.add(scene);
+        patchSceneHeightFog(scene, this.heightFog);
         const entry = this.entries.get(o.id);
         if (entry) {
           entry.clips = result.animations;
@@ -283,6 +291,10 @@ export class SceneGraph {
       case 'hemisphere':
         light = new THREE.HemisphereLight();
         break;
+      case 'area':
+        void ensureAreaLights();
+        light = new THREE.RectAreaLight('#ffffff', 1, l.width ?? 2, l.height ?? 1);
+        break;
       case 'directional':
       default: {
         const dir = new THREE.DirectionalLight();
@@ -299,10 +311,12 @@ export class SceneGraph {
       (light as THREE.DirectionalLight).shadow.bias = -0.0005;
     }
     if (this.opts.helpers && l?.type !== 'ambient' && l?.type !== 'hemisphere') {
+      // Area lights show their rectangle (scaled to width × height in apply()).
       const marker = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.15),
-        new THREE.MeshBasicMaterial({ color: '#fbbf24', wireframe: true }),
+        l?.type === 'area' ? new THREE.PlaneGeometry(1, 1) : new THREE.OctahedronGeometry(0.15),
+        new THREE.MeshBasicMaterial({ color: '#fbbf24', wireframe: true, side: THREE.DoubleSide }),
       );
+      if (l?.type === 'area') marker.userData.areaMarker = true;
       marker.userData.helper = true;
       marker.userData.pickId = o.id;
       light.add(marker);
@@ -310,18 +324,66 @@ export class SceneGraph {
     return light;
   }
 
-  private texture(assetId: string | null): THREE.Texture | null {
+  private texture(assetId: string | null | undefined, channel = 0): THREE.Texture | null {
     if (!assetId) return null;
     const url = this.opts.assetUrl?.(assetId);
     if (!url) return null;
-    // Cached by URL: a replaced asset gets a new URL and therefore a new texture.
-    const cached = this.textures.get(url);
+    // Cached by URL (+ UV channel): a replaced asset gets a new URL and therefore a new texture.
+    const key = channel ? `${url}#uv${channel}` : url;
+    const cached = this.textures.get(key);
     if (cached) return cached;
     const tex = this.loader.load(url);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    this.textures.set(url, tex);
+    tex.channel = channel;
+    this.textures.set(key, tex);
     return tex;
+  }
+
+  /** Lightmap, emissive pattern and reflection (Lighting & Glow library). */
+  private applyLighting(mesh: THREE.Mesh, m: DocMaterial, mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial): void {
+    // Baked lightmap: second UV set when the mesh has one (models), else the first.
+    const channel = mesh.geometry?.attributes.uv1 ? 1 : 0;
+    const lightMap = this.texture(m.lightMap, channel);
+    if (mat.lightMap !== lightMap) {
+      mat.lightMap = lightMap;
+      if (lightMap) lightMap.colorSpace = THREE.SRGBColorSpace;
+      mat.needsUpdate = true;
+    }
+    mat.lightMapIntensity = Math.max(0, Number.isFinite(m.lightMapIntensity) ? (m.lightMapIntensity as number) : 1);
+
+    if (mat instanceof THREE.MeshStandardMaterial) {
+      const key = patternKey(m.emissivePattern);
+      const current = mat.emissiveMap?.userData.patternKey ?? '';
+      if (key !== current) {
+        mat.emissiveMap?.dispose();
+        mat.emissiveMap = key ? patternTexture(m.emissivePattern!) : null;
+        mat.needsUpdate = true;
+      }
+    }
+
+    // Reflection: a mirror just behind a flat plane; the surface on top lets `strength` of it through.
+    const reflection = mesh.userData.reflectable ? normalizeReflection(m.reflection) : null;
+    let reflector = mesh.children.find((c) => c.userData.isReflector) as Reflector | undefined;
+    if (reflector && (!reflection || reflection.strength <= 0 || reflector.userData.resolution !== reflection.resolution)) {
+      reflector.removeFromParent();
+      reflector.dispose();
+      reflector.geometry.dispose();
+      reflector = undefined;
+    }
+    if (reflection && reflection.strength > 0) {
+      if (!reflector) {
+        const geometry = (mesh.geometry as THREE.PlaneGeometry).clone();
+        reflector = new Reflector(geometry, { textureWidth: reflection.resolution, textureHeight: reflection.resolution, clipBias: 0.003, color: 0x7f7f7f });
+        reflector.position.z = -0.002;
+        reflector.userData.isReflector = true;
+        reflector.userData.resolution = reflection.resolution;
+        reflector.userData.pickId = mesh.userData.nodewebId;
+        mesh.add(reflector);
+      }
+      mat.transparent = true;
+      mat.opacity = m.opacity * (1 - reflection.strength);
+    }
   }
 
   private createMaterial(m: DocMaterial | undefined): THREE.Material {
@@ -373,6 +435,7 @@ export class SceneGraph {
         normal.offset.set(m.uvOffset.x, m.uvOffset.y);
       }
     }
+    if (!isText) this.applyLighting(mesh, m, mat);
   }
 
   private apply(entry: Entry, o: SceneObject): void {
@@ -414,6 +477,12 @@ export class SceneGraph {
       if (light instanceof THREE.SpotLight) {
         light.angle = Math.min(Math.PI / 2, Math.max(0.01, l.angle));
         light.penumbra = Math.min(1, Math.max(0, l.penumbra));
+      }
+      if (light instanceof THREE.RectAreaLight) {
+        light.width = Math.max(0.01, Number.isFinite(l.width) ? (l.width as number) : 2);
+        light.height = Math.max(0.01, Number.isFinite(l.height) ? (l.height as number) : 1);
+        const marker = light.children.find((c) => c.userData.areaMarker);
+        marker?.scale.set(light.width, light.height, 1);
       }
     }
     if (o.kind === 'camera' && o.camera) {

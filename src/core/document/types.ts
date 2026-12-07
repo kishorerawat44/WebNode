@@ -14,7 +14,7 @@
  */
 
 /** Schema version of the document model written by this build. */
-export const DOCUMENT_SCHEMA_VERSION = 2 as const;
+export const DOCUMENT_SCHEMA_VERSION = 3 as const;
 
 /** File extension for NODEWEB project files. */
 export const PROJECT_FILE_EXTENSION = 'nodeweb.json';
@@ -150,9 +150,39 @@ export interface Material {
   uvOffset: Vec2;
   wireframe: boolean;
   doubleSided: boolean;
+  /*
+   * Lighting & Glow library (optional; absent = off, so older v2 files
+   * load unchanged — docs/LIGHTING.md).
+   */
+  /** Baked lightmap image asset id (uses the second UV set when the mesh has one). */
+  lightMap?: string | null;
+  /** Lightmap strength (default 1). */
+  lightMapIntensity?: number;
+  /** Procedural emissive pattern (LED dots / grid / lines), tinted by `emissive`. */
+  emissivePattern?: EmissivePattern | null;
+  /** Mirror reflection (flat plane meshes only). */
+  reflection?: ReflectionProps | null;
 }
 
-export type LightType = 'directional' | 'point' | 'spot' | 'ambient' | 'hemisphere';
+export type EmissivePatternKind = 'dots' | 'grid' | 'lines';
+export const EMISSIVE_PATTERN_KINDS: readonly EmissivePatternKind[] = ['dots', 'grid', 'lines'];
+
+export interface EmissivePattern {
+  kind: EmissivePatternKind;
+  /** Repeats across the surface (cells per side), 1–200. */
+  count: number;
+  /** Lit part of each cell, 0.05–1. */
+  size: number;
+}
+
+export interface ReflectionProps {
+  /** 0 = no reflection, 1 = a perfect mirror. */
+  strength: number;
+  /** Reflection texture size in px (128–2048); lower is softer and faster. */
+  resolution: number;
+}
+
+export type LightType = 'directional' | 'point' | 'spot' | 'ambient' | 'hemisphere' | 'area';
 
 export interface LightProps {
   type: LightType;
@@ -166,6 +196,9 @@ export interface LightProps {
   angle: number;
   penumbra: number;
   decay: number;
+  /** Area (rectangle) light size in metres; it shines along its local −Z. */
+  width?: number;
+  height?: number;
 }
 
 export interface CameraProps {
@@ -218,7 +251,32 @@ export interface Environment {
   preset: string;
   exposure: number;
   toneMapping: string;
-  fog: { color: string; near: number; far: number } | null;
+  fog: Fog | null;
+  /** Glow on bright / emissive parts (null or absent = off). */
+  bloom?: Bloom | null;
+}
+
+export interface Fog {
+  color: string;
+  /** Linear fog: starts at `near`, full at `far` (metres from the camera). */
+  near: number;
+  far: number;
+  /** 'linear' (default) or 'exp2' (density-based, softer). */
+  mode?: 'linear' | 'exp2';
+  /** exp2 density (0–1). */
+  density?: number;
+  /** Height fog: thickest below `heightBase`, thinning upward by `heightFalloff` per metre (0 / absent = off). */
+  heightFalloff?: number;
+  heightBase?: number;
+}
+
+export interface Bloom {
+  /** Glow strength (0–3). */
+  strength: number;
+  /** Brightness above which pixels glow (0–1). */
+  threshold: number;
+  /** Glow spread (0–1). */
+  radius: number;
 }
 
 export interface Scene {

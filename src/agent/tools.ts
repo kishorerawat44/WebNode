@@ -73,7 +73,7 @@ const vec3: JsonSchema = {
 const id = (description: string): JsonSchema => ({ type: 'string', maxLength: 200, description });
 const color = (description: string): JsonSchema => ({ type: 'string', maxLength: 7, description: `${description} (#rrggbb)` });
 const GEOMETRIES: GeometryType[] = ['box', 'sphere', 'plane', 'cylinder', 'cone', 'torus'];
-const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere'];
+const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere', 'area'];
 const ELEMENT_TYPES = Object.keys(ELEMENT_LABELS) as ElementType[];
 const BREAKPOINTS: BreakpointKey[] = ['desktop', 'tablet', 'mobile'];
 
@@ -883,8 +883,18 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'set_scene_settings',
     title: 'Scene settings',
-    description: 'Set the active camera (used by preview/export) and/or the scene background colour.',
-    inputSchema: { type: 'object', properties: { activeCameraId: id('Camera object id'), background: color('Background colour') }, additionalProperties: false },
+    description: 'Set the active camera (used by preview/export), the scene background colour, glow (bloom) and soft fog.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        activeCameraId: id('Camera object id'),
+        background: color('Background colour'),
+        glow: { type: 'number', minimum: 0, maximum: 3, description: 'Glow (bloom) strength; bright/emissive parts glow. 0 turns glow off.' },
+        fogDensity: { type: 'number', minimum: 0, maximum: 1, description: 'Soft fog density (typical 0.02–0.1). 0 turns fog off. Fog uses the background colour.' },
+        fogHeight: { type: 'number', minimum: 0, maximum: 10, description: 'Height fog falloff: 0 = even fog, higher keeps fog near the ground.' },
+      },
+      additionalProperties: false,
+    },
     readOnly: false,
     run: (doc, a) => {
       if (a.activeCameraId !== undefined) {
@@ -892,8 +902,17 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         if (cam.kind !== 'camera') throw new ToolError(`“${cam.name}” is not a camera.`);
         doc.scene.activeCameraId = cam.id;
       }
-      if (a.background !== undefined) doc.scene.environment.background = hex(a.background, 'background');
-      return { message: 'Scene settings updated.', activeCameraId: doc.scene.activeCameraId, background: doc.scene.environment.background };
+      const env = doc.scene.environment;
+      if (a.background !== undefined) env.background = hex(a.background, 'background');
+      if (typeof a.glow === 'number') env.bloom = a.glow > 0 ? { strength: a.glow, threshold: env.bloom?.threshold ?? 0.8, radius: env.bloom?.radius ?? 0.4 } : null;
+      if (typeof a.fogDensity === 'number') {
+        env.fog = a.fogDensity > 0 ? { color: env.background, near: env.fog?.near ?? 8, far: env.fog?.far ?? 40, ...env.fog, mode: 'exp2', density: a.fogDensity } : null;
+      }
+      if (typeof a.fogHeight === 'number') {
+        if (!env.fog) throw new ToolError('Turn fog on (fogDensity > 0) before setting fogHeight.');
+        env.fog.heightFalloff = a.fogHeight;
+      }
+      return { message: 'Scene settings updated.', activeCameraId: doc.scene.activeCameraId, background: env.background, glow: env.bloom ?? null, fog: env.fog };
     },
   },
 

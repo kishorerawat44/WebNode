@@ -26,13 +26,13 @@ import { getBackend } from '../persistence/backend';
 import { describePersistenceError, toPersistenceError } from '../persistence/errors';
 import type { ProjectRef } from '../persistence/types';
 import { createEmptyProject } from '../document/factory';
-import type { ProjectDocument } from '../document/types';
+import { DOCUMENT_SCHEMA_VERSION, type ProjectDocument } from '../document/types';
 import { DocumentHistory } from '../history/history';
 import { useToastStore } from './toastStore';
 
 /** Shown once when a project written by an older NODEWEB is opened (§8.3). */
 export const UPGRADE_NOTICE =
-  'This project was upgraded to format v2. Saving writes format v2; older NODEWEB versions cannot open it.';
+  `This project was upgraded to format v${DOCUMENT_SCHEMA_VERSION}. Saving writes format v${DOCUMENT_SCHEMA_VERSION}; older NODEWEB versions cannot open it.`;
 
 /** Outcome of a file operation. */
 export type FileOpResult = 'ok' | 'cancelled' | 'failed' | 'unavailable';

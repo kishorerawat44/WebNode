@@ -12,6 +12,8 @@ import * as THREE from 'three';
 import type { ProjectDocument } from '../../core/document/types';
 import { SceneRuntime } from '../sceneRuntime';
 import { SceneGraph, type SceneGraphOptions } from '../three/sceneGraph';
+import { applySceneEnvironment, applyToneMapping, normalizeBloom } from '../three/lighting';
+import { GlowRenderer } from '../three/glow';
 import type { PointerButton } from '../../engine/lab';
 
 export interface PlayerOptions extends Pick<SceneGraphOptions, 'assetUrl' | 'loadModel'> {
@@ -22,12 +24,24 @@ export interface PlayerOptions extends Pick<SceneGraphOptions, 'assetUrl' | 'loa
   mounts: HTMLElement[];
   /** Override for tests / environments without WebGL. */
   createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer | null;
+  /** Override for tests: the glow (bloom) renderer for a mount. */
+  createGlow?: (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => Pick<GlowRenderer, 'setBloom' | 'setSize' | 'render' | 'dispose'> | null;
 }
 
 interface Mount {
   el: HTMLElement;
   renderer: THREE.WebGLRenderer;
   interactive: boolean;
+  /** Present when the scene has glow (bloom) on. */
+  glow: Pick<GlowRenderer, 'setBloom' | 'setSize' | 'render' | 'dispose'> | null;
+}
+
+function defaultGlow(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): GlowRenderer | null {
+  try {
+    return new GlowRenderer(renderer, scene, camera);
+  } catch {
+    return null; // glow is an enhancement: render without it
+  }
 }
 
 const BUTTONS: Record<number, PointerButton> = { 0: 'primary', 1: 'middle', 2: 'secondary' };
@@ -79,8 +93,8 @@ export class Player {
     this.graph.sync(doc.scene);
     this.scene.add(this.graph.root);
     const env = doc.scene.environment;
-    this.scene.background = new THREE.Color(env.background);
-    this.scene.fog = env.fog ? new THREE.Fog(env.fog.color, env.fog.near, env.fog.far) : null;
+    applySceneEnvironment(this.scene, env, this.graph.heightFog);
+    const bloom = normalizeBloom(env.bloom);
     this.fallbackCamera.position.set(4, 3, 6);
     this.fallbackCamera.lookAt(0, 0.5, 0);
 
@@ -98,10 +112,11 @@ export class Player {
         this.unsupported.push(el);
         continue;
       }
-      renderer.toneMapping = env.toneMapping === 'none' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = env.exposure;
+      applyToneMapping(renderer, env);
       el.appendChild(canvas);
-      const mount: Mount = { el, renderer, interactive: el.dataset.interactive !== 'false' };
+      const glow = bloom ? (opts.createGlow ?? defaultGlow)(renderer, this.scene, this.fallbackCamera) : null;
+      glow?.setBloom(bloom!);
+      const mount: Mount = { el, renderer, interactive: el.dataset.interactive !== 'false', glow };
       this.mounts.push(mount);
       if (mount.interactive) this.bindMount(mount);
     }
@@ -224,7 +239,13 @@ export class Player {
       if (size.x !== w || size.y !== h) m.renderer.setSize(w, h, false);
       // Skip offscreen mounts.
       if (r.bottom < 0 || r.top > (this.win.innerHeight || 0)) continue;
-      m.renderer.render(this.scene, this.cameraFor(w / h));
+      const camera = this.cameraFor(w / h);
+      if (m.glow) {
+        m.glow.setSize(w, h, pr);
+        m.glow.render(this.scene, camera, delta);
+      } else {
+        m.renderer.render(this.scene, camera);
+      }
     }
   }
 
@@ -245,6 +266,7 @@ export class Player {
     if (this.raf) this.win.cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
     for (const m of this.mounts) {
+      m.glow?.dispose();
       m.renderer.dispose();
       m.renderer.domElement.remove();
     }

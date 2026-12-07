@@ -109,6 +109,13 @@ describe('scene tools', () => {
     fails(doc, 'update_scene_object', { id: 'card', parentId: group.id as string }, /loop/);
     fails(doc, 'set_scene_settings', { activeCameraId: 'card' }, /not a camera/);
     use('set_scene_settings', { background: '#000000' });
+    fails(doc, 'set_scene_settings', { fogHeight: 1 }, /Turn fog on/);
+    use('set_scene_settings', { glow: 1.2, fogDensity: 0.05, fogHeight: 0.5 });
+    expect(doc.scene.environment.bloom).toMatchObject({ strength: 1.2 });
+    expect(doc.scene.environment.fog).toMatchObject({ mode: 'exp2', density: 0.05, heightFalloff: 0.5, color: '#000000' });
+    use('set_scene_settings', { glow: 0, fogDensity: 0 });
+    expect(doc.scene.environment.bloom).toBeNull();
+    expect(doc.scene.environment.fog).toBeNull();
     expect(doc.scene.environment.background).toBe('#000000');
     const [after, res] = ok(doc, 'delete_scene_objects', { ids: ['card'] });
     expect(res.deleted).toEqual(expect.arrayContaining(['card', group.id]));

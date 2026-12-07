@@ -48,6 +48,7 @@ export function usedAssetIds(doc: ProjectDocument): Set<string> {
     for (const o of doc.scene.objects) {
       if (o.material?.map) ids.add(o.material.map);
       if (o.material?.normalMap) ids.add(o.material.normalMap);
+      if (o.material?.lightMap) ids.add(o.material.lightMap);
       if (o.model?.assetId) ids.add(o.model.assetId);
     }
   }

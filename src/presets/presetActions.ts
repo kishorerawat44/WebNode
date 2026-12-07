@@ -9,7 +9,7 @@ import { useDocumentStore } from '../core/store/documentStore';
 import { useEditorStore } from '../core/store/editorStore';
 import { useSessionStore } from '../core/store/sessionStore';
 import { useToastStore } from '../core/store/toastStore';
-import { applyInteractionPreset, applyScenePreset, applySectionPreset, findPreset, interactionTargets, PRESET_DROP_HINT, PRESET_MIME, sectionIndex, type Applied, type PresetKind } from './library';
+import { applyInteractionPreset, applyLightingPreset, applyScenePreset, applySectionPreset, findPreset, interactionTargets, PRESET_DROP_HINT, PRESET_MIME, sectionIndex, type Applied, type PresetKind } from './library';
 
 const toast = (kind: 'success' | 'error' | 'info', message: string) => useToastStore.getState().push(kind, message);
 
@@ -56,6 +56,21 @@ export function insertScenePreset(presetId: string, at?: Vec3): boolean {
   const label = findPreset(presetId)?.label ?? 'Preset';
   return commit(() => applyScenePreset(doc, presetId, at), `Added “${label}”. Press Play to see it move.`, (ids) => {
     useSessionStore.getState().selectMany('object', ids);
+  });
+}
+
+/**
+ * Apply a lighting preset (fixtures land at `at`). Created fixtures are
+ * selected; a mood-only preset clears the selection so Properties shows
+ * the scene's lighting & glow settings.
+ */
+export function insertLightingPreset(presetId: string, at?: Vec3): boolean {
+  const doc = useDocumentStore.getState().document;
+  if (!doc) return false;
+  const label = findPreset(presetId)?.label ?? 'Lighting';
+  return commit(() => applyLightingPreset(doc, presetId, at), `Applied “${label}”. Fine-tune it in Properties.`, (ids) => {
+    if (ids.length) useSessionStore.getState().selectMany('object', ids);
+    else useSessionStore.getState().select(null);
   });
 }
 

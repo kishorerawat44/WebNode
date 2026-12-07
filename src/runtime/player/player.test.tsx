@@ -119,6 +119,29 @@ describe('player', () => {
     expect(el.querySelector('canvas')).toBeNull();
   });
 
+  it('renders through glow when the scene has bloom, and disposes it', () => {
+    const d = doc();
+    d.scene.environment.bloom = { strength: 1.2, threshold: 0.6, radius: 0.3 };
+    const el = stage();
+    let renderer: (THREE.WebGLRenderer & { renders: number }) | null = null;
+    const glow = { setBloom: vi.fn(), setSize: vi.fn(), render: vi.fn(), dispose: vi.fn() };
+    const p = new Player({ doc: d, win: window, mounts: [el], createRenderer: (c) => (renderer = stubRenderer(c)), createGlow: () => glow });
+    p.step(0.05);
+    p.step(0.05);
+    expect(glow.setBloom).toHaveBeenCalledWith({ strength: 1.2, threshold: 0.6, radius: 0.3 });
+    expect(glow.render).toHaveBeenCalledTimes(2);
+    expect(renderer!.renders).toBe(0); // glow replaces the direct render
+    p.dispose();
+    expect(glow.dispose).toHaveBeenCalled();
+
+    // No bloom → no glow pass at all.
+    const plain = vi.fn(() => glow);
+    const q = new Player({ doc: doc(), win: window, mounts: [stage()], createRenderer: stubRenderer, createGlow: plain });
+    q.step(0.05);
+    expect(plain).not.toHaveBeenCalled();
+    q.dispose();
+  });
+
   it('shows a fallback when WebGL2 is unavailable', () => {
     const el = stage();
     const p = new Player({ doc: doc(), win: window, mounts: [el] });

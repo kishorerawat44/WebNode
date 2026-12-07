@@ -8,8 +8,14 @@
  *   v1 → v2: pages/elements, unified scene objects (cameras and lights are
  *            objects), materials, assets, timeline settings, graph comments,
  *            export settings (docs/PHASE4_EDITOR_WORKSPACE_ARCHITECTURE.md §8).
+ *   v2 → v3: Lighting & Glow library (docs/LIGHTING.md). Every new field is
+ *            optional (lightmap, emissive pattern, reflection, area light
+ *            size, fog mode / height fog, glow), so a v2 document is a valid
+ *            v3 document as-is: only the version changes. The bump exists so
+ *            older builds refuse v3 files instead of silently dropping the
+ *            lighting data on load-and-save.
  *
- * Rules (§8): pure, deterministic, idempotent (v2 input is returned
+ * Rules (§8): pure, deterministic, idempotent (current-version input is returned
  * unchanged), never mutates its input, ids preserved, names generated
  * deterministically, and every v1 entity keeps its original data under
  * `extra.v1` so nothing is lost.
@@ -64,13 +70,25 @@ export function migrateDocument(raw: Rec | Partial<ProjectDocument>): ProjectDoc
       `Cannot migrate project file: schema version ${schemaVersion} is newer than this app supports (${DOCUMENT_SCHEMA_VERSION})`,
     );
   }
-  // v2 → v2 is a no-op (idempotent); structural validation runs afterwards.
+  // Current → current is a no-op (idempotent); structural validation runs afterwards.
   if (schemaVersion === DOCUMENT_SCHEMA_VERSION) return input as unknown as ProjectDocument;
+  if (schemaVersion === 2) return migrateV2ToV3(input, 2);
 
   // Old files are validated against the v1 schema first, so migration only
   // sees well-formed v1 data and error paths match the file the user has.
   const v1 = assertValidV1Structure(migrateToV1(input));
-  return migrateV1ToV2(v1, schemaVersion);
+  return migrateV2ToV3(migrateV1ToV2(v1, schemaVersion) as unknown as Rec, schemaVersion);
+}
+
+/* ------------------------------------------------------------------ */
+/* v2 → v3                                                             */
+/* ------------------------------------------------------------------ */
+
+/** v2 → v3: additive optional lighting fields only, so the data is kept verbatim. */
+function migrateV2ToV3(v2: Rec, fromVersion: number): ProjectDocument {
+  const doc = clone(v2) as unknown as ProjectDocument;
+  doc.meta = { ...doc.meta, schemaVersion: DOCUMENT_SCHEMA_VERSION, migratedFrom: fromVersion };
+  return doc;
 }
 
 /* ------------------------------------------------------------------ */
@@ -386,7 +404,7 @@ function migrateV1ToV2(v1: V1ProjectDocument, fromVersion: number): ProjectDocum
   return {
     meta: {
       id: v1.meta.id,
-      schemaVersion: DOCUMENT_SCHEMA_VERSION,
+      schemaVersion: 2,
       name,
       createdAt: v1.meta.createdAt,
       updatedAt: v1.meta.updatedAt,

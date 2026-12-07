@@ -137,6 +137,74 @@ describe('outline and properties', () => {
   });
 });
 
+describe('lighting & glow properties', () => {
+  beforeEach(() => {
+    act(() => docs().updateDocument((d) => void d.scene.objects.push(structuredClone(objectsTemplate.cube))));
+  });
+
+  it('scene settings turn glow and soft height fog on with undo', async () => {
+    const user = userEvent.setup();
+    act(() => useSessionStore.getState().select(null));
+    render(<PropertiesPanel />);
+    const env = () => docs().document!.scene.environment;
+    await user.click(screen.getByLabelText('Glow'));
+    expect(env().bloom).toEqual({ strength: 0.8, threshold: 0.8, radius: 0.4 });
+    const strength = screen.getByLabelText('Glow strength');
+    await user.clear(strength);
+    await user.type(strength, '1.5{Enter}');
+    expect(env().bloom!.strength).toBe(1.5);
+    act(() => docs().undo());
+    expect(env().bloom!.strength).toBe(0.8);
+
+    await user.click(screen.getByLabelText('Fog'));
+    await user.selectOptions(screen.getByLabelText('Fog type'), 'exp2');
+    expect(env().fog).toMatchObject({ mode: 'exp2', density: 0.05 });
+    const height = screen.getByLabelText('Height fog');
+    await user.clear(height);
+    await user.type(height, '0.4{Enter}');
+    expect(env().fog!.heightFalloff).toBe(0.4);
+    expect(screen.getByLabelText('Fog floor (m)')).toBeInTheDocument();
+  });
+
+  it('mesh, plane and area light controls write the lighting fields', async () => {
+    const user = userEvent.setup();
+    act(() => useSessionStore.getState().select({ kind: 'object', id: 'cube' }));
+    const { unmount } = render(<PropertiesPanel />);
+    expect(screen.getByLabelText('Lightmap')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reflective')).toBeNull(); // planes only
+    await user.selectOptions(screen.getByLabelText('Glow pattern'), 'dots');
+    expect(objects().find((o) => o.id === 'cube')!.material!.emissivePattern).toEqual({ kind: 'dots', count: 16, size: 0.4 });
+    const repeats = screen.getByLabelText('Repeats');
+    await user.clear(repeats);
+    await user.type(repeats, '30{Enter}');
+    expect(objects().find((o) => o.id === 'cube')!.material!.emissivePattern!.count).toBe(30);
+    unmount();
+
+    act(() => {
+      docs().updateDocument((d) => {
+        const plane = createMesh('plane', 'Floor', 'floor');
+        const area = createLight('area', 'Panel', 'panel');
+        d.scene.objects.push(plane, area);
+      });
+      useSessionStore.getState().select({ kind: 'object', id: 'floor' });
+    });
+    const second = render(<PropertiesPanel />);
+    await user.click(screen.getByLabelText('Reflective'));
+    expect(objects().find((o) => o.id === 'floor')!.material!.reflection).toEqual({ strength: 0.5, resolution: 512 });
+    await user.selectOptions(screen.getByLabelText('Reflection resolution'), '1024');
+    expect(objects().find((o) => o.id === 'floor')!.material!.reflection!.resolution).toBe(1024);
+    second.unmount();
+
+    act(() => useSessionStore.getState().select({ kind: 'object', id: 'panel' }));
+    render(<PropertiesPanel />);
+    const width = screen.getByLabelText('Width');
+    await user.clear(width);
+    await user.type(width, '6{Enter}');
+    expect(objects().find((o) => o.id === 'panel')!.light!.width).toBe(6);
+    expect(screen.getByRole('button', { name: 'Add keyframe for light.width' })).toBeInTheDocument();
+  });
+});
+
 describe('asset browser', () => {
   it('imports through the file picker, shows metadata, adds a model and deletes with confirmation', async () => {
     const user = userEvent.setup();
@@ -174,7 +242,7 @@ describe('asset browser', () => {
   });
 });
 
-import { createGroup, createMesh } from '../core/document/factory';
+import { createGroup, createLight, createMesh } from '../core/document/factory';
 const objectsTemplate = {
   group: createGroup('Group', 'group'),
   cube: createMesh('box', 'Cube', 'cube'),

@@ -10,11 +10,11 @@ import { useDocumentStore } from '../core/store/documentStore';
 import { useSessionStore } from '../core/store/sessionStore';
 import type { WorkspaceId } from '../core/store/sessionStore';
 import { PRESET_KIND_LABELS, PRESET_MIME, PRESETS, type Preset, type PresetKind } from '../presets/library';
-import { insertInteractionPreset, insertScenePreset, insertSectionPreset, selectedInteractionTarget } from '../presets/presetActions';
+import { insertInteractionPreset, insertLightingPreset, insertScenePreset, insertSectionPreset, selectedInteractionTarget } from '../presets/presetActions';
 import { IconButton } from '../ui/IconButton';
 import { cn } from '../ui/cn';
 
-const KINDS: PresetKind[] = ['section', 'object3d', 'interaction'];
+const KINDS: PresetKind[] = ['section', 'object3d', 'lighting', 'interaction'];
 
 export function defaultPresetKind(workspace: WorkspaceId): PresetKind {
   if (workspace === 'viewport3d') return 'object3d';
@@ -39,6 +39,7 @@ function PresetCard({ preset }: { preset: Preset }) {
   const add = () => {
     if (preset.kind === 'section') insertSectionPreset(preset.id);
     else if (preset.kind === 'object3d') insertScenePreset(preset.id);
+    else if (preset.kind === 'lighting') insertLightingPreset(preset.id);
     else if (target) insertInteractionPreset(preset.id, target);
   };
 
@@ -96,6 +97,8 @@ export function PresetLibrary({ initialKind }: { initialKind: PresetKind }) {
           ? 'Drag onto the Website Canvas page, or click + to add after the selection.'
           : kind === 'object3d'
             ? 'Drag into the 3D viewport to drop it on the ground, or click + to add it at the centre.'
+            : kind === 'lighting'
+              ? 'Moods change the fog, glow and lights; fixtures drop where you point in the 3D viewport. Click + to apply.'
             : 'Drag onto a 3D object in the viewport or onto the node graph, or select an object and click +.'}
       </p>
       <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5" aria-label={`${PRESET_KIND_LABELS[kind]} presets`}>

@@ -2,12 +2,13 @@
 
 Status: **IMPLEMENTED and TESTED (jsdom).** Not checked in a real browser or the Tauri window (no browser or Windows in the sandbox).
 
-NODEWEB ships with three kinds of ready-made building blocks, plus a complete demo website:
+NODEWEB ships with four kinds of ready-made building blocks, plus a complete demo website:
 
 | Kind | Count | Drop it on | Click + |
 |---|---|---|---|
 | **Sections** (website) | 14 | the Website Canvas page | adds after the selected section (or at the end) |
 | **3D** | 8 | the 3D viewport: it lands on the ground under the cursor | adds at the centre of the scene |
+| **Lighting** | 6 | the 3D viewport: fixtures land under the cursor; moods change the scene settings | applies at the centre |
 | **Interactions** | 5 | a 3D object in the viewport, or the node graph | adds for the selected object |
 | **Demo project** | 1 | New Project → *NOVA Orb demo site* | — |
 
@@ -54,6 +55,10 @@ Navigation bar, Hero, Hero with 3D, Features, Stats, Image gallery, Image + text
 | Scroll camera | A camera that becomes the active camera. Page scroll dollies it from z = 8 to z = 3 |
 
 Looping motions fill the current timeline length (at least 4 s), so they loop without a jump.
+
+### Lighting
+
+Night atrium, Morning haze, Soft glow, LED ceiling, Wet reflective floor and Neon strip. They are described in `docs/LIGHTING.md`. A mood preset clears the selection so that Properties shows the scene's lighting and glow settings.
 
 ### Interactions
 

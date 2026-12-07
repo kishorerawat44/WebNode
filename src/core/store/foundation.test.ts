@@ -93,7 +93,7 @@ describe('format upgrade (§8.3)', () => {
     expect(await autosaveTick()).toBe(false); // must be saved explicitly once
     expect(await docs().saveProject()).toBe('ok');
     const written = JSON.parse(backend.entries.get('old')!.json);
-    expect(written.meta.schemaVersion).toBe(2);
+    expect(written.meta.schemaVersion).toBe(3);
     expect(written.meta.migratedFrom).toBeUndefined();
     expect(docs().document?.meta.migratedFrom).toBeUndefined();
     expect(docs().dirty).toBe(false);

@@ -160,3 +160,28 @@ export function previewTransform(id: string, t: { position: Vec3; rotation: Vec3
     o.scale = v(t.scale);
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Scene environment (background, fog, glow — Lighting & Glow library) */
+/* ------------------------------------------------------------------ */
+
+function writeEnv(doc: ProjectDocument, path: string, value: unknown): void {
+  const keys = path.split('.');
+  let target = doc.scene.environment as unknown as Record<string, unknown>;
+  for (const k of keys.slice(0, -1)) {
+    const next = target[k];
+    if (!next || typeof next !== 'object') return;
+    target = next as Record<string, unknown>;
+  }
+  target[keys[keys.length - 1]] = value;
+}
+
+/** Set an environment value by path ("fog.near", "bloom", …) as one undo step. */
+export function setEnvironmentValue(path: string, value: unknown): void {
+  useDocumentStore.getState().updateDocument((doc) => writeEnv(doc, path, value));
+}
+
+/** Live version for scrubbing (inside a beginEdit/commitEdit gesture). */
+export function previewEnvironmentValue(path: string, value: unknown): void {
+  useDocumentStore.getState().previewEdit((doc) => writeEnv(doc, path, value));
+}

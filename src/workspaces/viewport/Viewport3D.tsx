@@ -15,7 +15,7 @@ import { useSessionStore } from '../../core/store/sessionStore';
 import { editorRuntime } from '../../runtime/editorRuntime';
 import { useToastStore } from '../../core/store/toastStore';
 import { interactionTargets } from '../../presets/library';
-import { droppedPreset, insertInteractionPreset, insertScenePreset, isPresetDrag, selectedInteractionTarget } from '../../presets/presetActions';
+import { droppedPreset, insertInteractionPreset, insertLightingPreset, insertScenePreset, isPresetDrag, selectedInteractionTarget } from '../../presets/presetActions';
 import { probeDrop } from './viewportDrop';
 import { cn } from '../../ui/cn';
 
@@ -90,12 +90,16 @@ export function onViewportKey(e: KeyboardEvent<HTMLElement>): void {
  * under the cursor (the selected object without WebGL).
  */
 export function dropPresetInViewport(dt: DataTransfer, clientX: number, clientY: number): void {
-  const preset = droppedPreset(dt, ['object3d', 'interaction']);
+  const preset = droppedPreset(dt, ['object3d', 'lighting', 'interaction']);
   const doc = useDocumentStore.getState().document;
   if (!preset || !doc) return;
   const hit = probeDrop(clientX, clientY);
   if (preset.kind === 'object3d') {
     insertScenePreset(preset.id, hit?.ground ?? undefined);
+    return;
+  }
+  if (preset.kind === 'lighting') {
+    insertLightingPreset(preset.id, hit?.ground ?? undefined);
     return;
   }
   if (preset.kind !== 'interaction') return;
