@@ -55,6 +55,16 @@ export function setKeyValue(id: string, value: number): void {
   });
 }
 
+/** Live version of setKeyValue for scrubbing (inside a beginEdit/commitEdit gesture). */
+export function previewKeyValue(id: string, value: number): void {
+  useDocumentStore.getState().previewEdit((doc) => {
+    for (const t of doc.animations.tracks) {
+      const k = t.keyframes.find((x) => x.id === id);
+      if (k && !t.locked) k.value = value;
+    }
+  });
+}
+
 export function setKeyTime(id: string, time: number): void {
   useDocumentStore.getState().updateDocument((doc) => {
     for (const t of doc.animations.tracks) {

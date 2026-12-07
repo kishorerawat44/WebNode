@@ -15,8 +15,12 @@ import { useSessionStore } from '../../core/store/sessionStore';
 import { editorRuntime } from '../../runtime/editorRuntime';
 import { editorSceneGraph } from '../../runtime/three/editorScene';
 import type { SceneGraph } from '../../runtime/three/sceneGraph';
+import { applySceneEnvironment, applyToneMapping, normalizeBloom } from '../../runtime/three/lighting';
+import { GlowRenderer } from '../../runtime/three/glow';
+import type { Bloom } from '../../core/document/types';
 import { previewTransform } from './sceneActions';
 import { useViewportView, type CameraPreset } from './viewportView';
+import { setDropProbe } from './viewportDrop';
 
 const PRESETS: Record<CameraPreset, [number, number, number]> = {
   perspective: [6, 4.5, 7],
@@ -26,6 +30,44 @@ const PRESETS: Record<CameraPreset, [number, number, number]> = {
   left: [-10, 1, 0],
   top: [0, 12, 0.001],
 };
+
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Registers the drop probe (preset drops): ground point and object under a screen point. */
+function DropProbe({ graph }: { graph: SceneGraph }) {
+  const { camera, gl } = useThree();
+  useEffect(() => {
+    const raycaster = new THREE.Raycaster();
+    const hit = new THREE.Vector3();
+    setDropProbe((clientX, clientY) => {
+      const r = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const objectIds = [...new Set(raycaster.intersectObject(graph.root, true).map((i) => graph.pick(i.object)).filter((id): id is string => id !== null))];
+      const ground = raycaster.ray.intersectPlane(GROUND, hit) ? { x: round(hit.x), y: 0, z: round(hit.z) } : null;
+      return { ground, objectIds };
+    });
+    return () => setDropProbe(null);
+  }, [camera, gl, graph]);
+  return null;
+}
+
+/**
+ * Glow (bloom) in the editor: takes over rendering at priority 1 (R3F then
+ * skips its own render); the axis gizmo draws on top at priority 2.
+ */
+function Glow({ bloom }: { bloom: Bloom }) {
+  const { gl, scene, camera } = useThree();
+  const glow = useMemo(() => new GlowRenderer(gl, scene, camera), [gl, scene, camera]);
+  useEffect(() => () => glow.dispose(), [glow]);
+  useEffect(() => glow.setBloom(bloom), [glow, bloom]);
+  useFrame((state, delta) => {
+    glow.setSize(state.size.width, state.size.height, state.viewport.dpr);
+    glow.render(state.scene, state.camera, delta);
+  }, 1);
+  return null;
+}
 
 function SceneContent({ graph }: { graph: SceneGraph }) {
   const scene = useDocumentStore((s) => s.document?.scene);
@@ -52,15 +94,14 @@ function SceneContent({ graph }: { graph: SceneGraph }) {
   const primarySrc = scene?.objects.find((o) => o.id === primary);
   const gizmoOn = !!primaryObj && !!primarySrc && !primarySrc.locked && !playing && !throughCamera && tool !== 'select';
 
-  // Environment: background, fog, exposure.
+  // Environment: background, fog (incl. height fog), exposure, glow.
   const env = scene?.environment;
+  const bloom = useMemo(() => normalizeBloom(env?.bloom), [env?.bloom]);
   useEffect(() => {
     const three = graph.root.parent as THREE.Scene | null;
     if (!three || !env) return;
-    three.background = new THREE.Color(env.background);
-    three.fog = env.fog ? new THREE.Fog(env.fog.color, env.fog.near, env.fog.far) : null;
-    gl.toneMappingExposure = env.exposure;
-    gl.toneMapping = env.toneMapping === 'none' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    applySceneEnvironment(three, env, graph.heightFog);
+    applyToneMapping(gl, env);
   }, [env, gl, graph]);
 
   // Camera presets.
@@ -211,7 +252,8 @@ function SceneContent({ graph }: { graph: SceneGraph }) {
           }}
         />
       )}
-      <GizmoHelper alignment="bottom-right" margin={[64, 64]}>
+      {bloom && <Glow bloom={bloom} />}
+      <GizmoHelper alignment="bottom-right" margin={[64, 64]} renderPriority={bloom ? 2 : 1}>
         <GizmoViewport labelColor="#0d0e12" axisHeadScale={0.9} />
       </GizmoHelper>
     </>
@@ -242,6 +284,7 @@ export default function ViewportCanvas() {
       data-testid="viewport-canvas"
     >
       <SceneContent graph={graph} />
+      <DropProbe graph={graph} />
     </Canvas>
   );
 }

@@ -45,12 +45,19 @@ export async function requestNewProject(): Promise<void> {
   useSessionStore.getState().openFileDialog('newProject');
 }
 
+/** Starting point offered in the New Project dialog. */
+export type ProjectTemplate = 'blank' | 'demo';
+
+/** The demo builder is loaded on demand (it pulls in the agent tools and bundled images). */
+const loadDemoTemplate = async (name: string) => (await import('../../presets/demo/demoProject')).createDemoDocument(name);
+
 /**
- * Create the project named in the New Project dialog. 'cancelled' means the
+ * Create the project named in the New Project dialog (blank, or the NOVA
+ * Orb demo site with its bundled images, docs/PRESETS.md). 'cancelled' means the
  * user dismissed the desktop location dialog — the New dialog stays open.
  */
-export async function createNamedProject(name: string): Promise<FileOpResult> {
-  const result = await useDocumentStore.getState().createProject(name);
+export async function createNamedProject(name: string, template: ProjectTemplate = 'blank'): Promise<FileOpResult> {
+  const result = await useDocumentStore.getState().createProject(name, template === 'demo' ? loadDemoTemplate : undefined);
   if (result === 'ok') {
     const created = useDocumentStore.getState().document?.meta.name ?? name;
     toast('success', `Project “${created}” created`);

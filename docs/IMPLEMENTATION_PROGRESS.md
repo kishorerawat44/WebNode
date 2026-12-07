@@ -10,7 +10,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 - **BLOCKED:** cannot be done or verified in this environment.
 
 **Verification at the last run:**
-- `vitest run`: 418/418 tests in 42 files pass.
+- `vitest run`: 510/510 tests in 53 files pass.
 - `pnpm mcp:build` passes; the built MCP server was exercised over stdio and HTTP with hand-written JSON-RPC clients.
 - `tsc --noEmit`, `eslint .` and `vite build` all pass.
 - **E2E (Playwright) and native Tauri/Windows were not run** (no browser and no Rust toolchain in the sandbox).
@@ -52,6 +52,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Materials: colour, metalness, roughness, opacity, emissive, texture, normal map, UV | TESTED | `sceneGraph.ts`, `ObjectProperties.tsx` | `scene.test.ts`, `scene3d.test.tsx`, `workflows.test.ts` | — |
 | Lights (5 types) with shadows | TESTED | `sceneGraph.ts` | `scene.test.ts` | — |
 | Cameras: FOV, near/far, presets, active camera, keyframes | TESTED | `sceneGraph.ts`, `viewportView.ts` | `scene.test.ts`, `Timeline.test.tsx` | — |
+| Drag-to-scrub number fields (label or field; 3 px threshold, click to type, Shift ×10 / Alt ×0.1, one undo step per drag) and Scale lock (proportional X/Y/Z, editor-wide, not saved) | TESTED (jsdom) | `src/ui/scrub.ts`, `src/ui/fields.tsx`, `ObjectProperties.tsx`, `sceneActions.ts` | `scrub.test.tsx` (6) | Also on node params, keyframe value and element motion delay/duration. Timeline duration/fps, keyframe time and export settings are type-only. Not tried with a real mouse yet |
 
 ## Phase D — Assets
 
@@ -69,6 +70,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Tracks; keyframe add (button or lane double-click), select, move, delete | TESTED | `timelineActions.ts`, `trackOps.ts` | `Timeline.test.tsx` | — |
 | Easings and loop | TESTED | `src/core/animation/*` | `Timeline.test.tsx` | No curve editor |
 | Animates transform, camera, material, light, visibility, opacity | TESTED | `properties.ts`, `sceneRuntime.ts` | `Timeline.test.tsx`, `scene.test.ts` | Colours only through nodes |
+| Docked Timeline (bottom panel under Canvas, 3D, Node Graph and Assets; Timeline/Validation tabs, collapse, resize) | TESTED (jsdom) | `src/shell/BottomDock.tsx`, `sessionStore.ts` | `BottomDock.test.tsx` (5), `Shell.test.tsx` | The Canvas shows 3D sections as placeholders, so the timeline animation is visible in the 3D view (and Preview), not on the Canvas. Website motion is not on the timeline. Dock size is not remembered between sessions |
 
 ## Phase F — Interactions
 
@@ -85,6 +87,7 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 |---|---|---|---|---|
 | Pages, sections, containers, text, headings, images, buttons, links, nav, cards, 3D sections, video, spacers | TESTED | `src/website/*`, `src/workspaces/canvas/*` | `website.test.tsx` (9) | Video by URL only |
 | Flex/grid, spacing, typography, desktop/tablet/mobile overrides | TESTED | `styleKeys.ts`, `ElementProperties.tsx` | `website.test.tsx` | — |
+| Style scrubbing: single-number values (px, %, em, rem, vh, vw, unitless) drag on label or field; padding/margin as Top/Right/Bottom/Left boxes | TESTED (jsdom) | `src/website/cssNumber.ts`, `StyleInputs.tsx` | `cssNumber.test.tsx` (6) | Sides are stored as the existing `padding`/`margin` shorthand (no new style keys). Values such as `auto`, `calc()`, gradients and shadows stay text; a shorthand that can't be split (`calc()`, `var()`) stays one text field |
 | Site theme | TESTED | `SiteThemeSection.tsx`, `themeVars.ts` | `website.test.tsx`, `motion.test.ts` | Theme colours are CSS variables (`var(--nw-accent)`, `--nw-text`, `--nw-bg`) usable in element styles |
 | Element motion: entrance (fade/slide/zoom/blur), loop (float/pulse/sway), on load or on scroll, delay/duration, reduced-motion aware | TESTED | `src/website/motion.ts`, `MotionSection.tsx`, `siteHtml.ts` | `motion.test.ts` (6), `website.test.tsx` | Pure CSS. Scroll trigger needs `animation-timeline` support (Chromium/WebView2, Safari 26+); otherwise it plays on load. Not shown on the editing canvas |
 | Drag-and-drop reordering on canvas/outline | NOT STARTED | — | — | Reorder with buttons or Alt+↑/↓ |
@@ -117,15 +120,33 @@ Branches `arena/73d2adff-webnode` (merged in PR #8), `arena/f5393024-webnode`, `
 | Chat bot (tool calling, one undo step per reply, edits on/off, stop, concurrent-edit protection, top-bar AI Chat button, MCP config panel) | TESTED (mock and scripted providers) | `src/agent/chat.ts`, `src/agent/chatClient.ts`, `src/workspaces/chat/ChatPanel.tsx`, `src/workspaces/chat/McpConnectInfo.tsx` | `chat.test.ts` (12), `ChatPanel.test.tsx` (8) | No streaming. Real Ollama/LM Studio/OpenRouter not exercised in the sandbox |
 | MCP server (stdio and Streamable HTTP, protocol 2024-11-05 … 2025-11-25) | TESTED | `src/agent/mcp/*`, `vite.mcp.config.ts` | `mcp/server.test.ts` (8) | Tools only (no resources/prompts). Edits the project file; the open editor does not live-reload. Real MCP clients not exercised |
 
+## Phase L — Presets and templates (ROADMAP Phase 23, first slice)
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Preset library: 14 sections, 8 3D presets, 5 interactions; each apply is validated and is one undo step | TESTED | `src/presets/*` | `presets.test.ts` (13) | Built-in presets only; you cannot save your own yet |
+| Presets rail with drag-and-drop onto the Canvas (before/after a section), the 3D viewport (ground point under the cursor, or the object for interactions) and the node graph (at the drop point, or the target dialog), plus a + fallback | TESTED (jsdom) | `src/shell/PresetLibrary.tsx`, `src/shell/LeftRail.tsx`, `WebsiteCanvas.tsx`, `Viewport3D.tsx`, `viewportDrop.ts`, `ViewportCanvas.tsx`, `NodeEditorWorkspace.tsx` | `presetsUi.test.tsx` (9), `Shell.test.tsx` | Real HTML5 drag-and-drop (browser, Tauri on Windows) and the WebGL ground/object probe are not verified |
+| NOVA Orb demo project from New Project: 10 pages, 3D hero, 12 s timeline loop, hover and scroll interactions, 10 bundled JPGs (1.2 MB) | TESTED | `src/presets/demo/*`, `NewProjectDialog.tsx`, `fileActions.ts`, `documentStore.ts` (`createProject(name, build?)`), `src-tauri/tauri.conf.json` (`connect-src 'self'`) | `presets.test.ts`, `presetsUi.test.tsx` | Visual result not checked in a browser. Images are AI-generated. The demo builder is lazy-loaded; the presets add about 63 kB (19 kB gzip) to the main chunk |
+
+## Lighting & Glow library (approved 2026-11-30, `docs/LIGHTING.md`)
+
+| Feature | Status | Files | Tests | Limitations |
+|---|---|---|---|---|
+| Baked lightmaps (uv1, intensity), LED / glow patterns, reflective planes, area lights | TESTED (jsdom) | `src/runtime/three/{lighting,sceneGraph}.ts`, `ObjectProperties.tsx` | `lighting.test.ts`, `scene3d.test.tsx` | No reflection blur (resolution only). Area lights cast no shadows. Visual result not checked in a browser |
+| Glow (bloom), fog modes, height fog, exposure in the editor, Preview and export | TESTED (jsdom) | `lighting.ts`, `player.ts`, `ViewportCanvas.tsx`, `SceneEnvironmentSection.tsx`, `sceneActions.ts` | `lighting.test.ts`, `player.test.tsx`, `scene3d.test.tsx` | The WebGL output (bloom, fog shader) is unverified without a browser |
+| Lighting presets (6), AI `set_scene_settings` glow/fog, area light in the toolbar and AI tools, keyframes for area size and lightmap intensity | TESTED | `src/presets/lighting.ts`, `PresetLibrary.tsx`, `Viewport3D.tsx`, `src/agent/tools.ts`, `src/runtime/properties.ts` | `lighting.test.ts`, `tools.test.ts` | — |
+| Schema v3 (optional lighting fields) with the v2 → v3 migration | TESTED | `types.ts`, `migration.ts`, `validate.ts`, `documentStore.ts`, `browserBackend.ts` | `lighting.test.ts`, `foundation.test.ts` | — |
+| Zip import (meshopt, texture matching) and the Atrium demo | NOT STARTED | — | — | Needs the Atrium site zip re-uploaded |
+
 ## Phase K — QA
 
 | Item | Status | Notes |
 |---|---|---|
-| Unit, component and integration suites | TESTED | 418 tests |
+| Unit, component and integration suites | TESTED | 510 tests in 53 files |
 | Workflows 1–7 | TESTED | Coverage per workflow is in `docs/TESTING.md`. 1 and 3 run end to end through stores, file actions and the backend (`src/test/workflows.test.ts`) |
 | Playwright E2E | BLOCKED | Specs in `e2e/`, updated but not run (browser download blocked) |
 | Native Windows/Tauri | BLOCKED | No Rust toolchain or Windows in the sandbox |
-| Performance | IMPLEMENTED | Resources are disposed (`SceneGraph.dispose`, tested). GLTFLoader, the assistant and the runtime are lazy. The main chunk is ≈1.2 MB (361 kB gzip), ViewportCanvas is 236 kB and three.js is a shared 365 kB chunk |
+| Performance | IMPLEMENTED | Resources are disposed (`SceneGraph.dispose`, tested). GLTFLoader, the assistant and the runtime are lazy. The main chunk is ≈1.37 MB (414 kB gzip; it was 1.31 MB / 395 kB before the presets), ViewportCanvas is 236 kB and three.js is a shared 365 kB chunk |
 
 ## Known bugs and risks
 

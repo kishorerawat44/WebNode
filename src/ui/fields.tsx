@@ -1,11 +1,12 @@
 /**
  * Inspector form fields. Text/number fields commit on Enter or blur (one
  * undo step); Escape reverts. Number fields can also be scrubbed by
- * dragging the label (a gesture: live preview, one undo step).
+ * click-and-drag on the label or on the field itself (a gesture: live
+ * preview, one undo step; see scrub.ts).
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useDocumentStore } from '../core/store/documentStore';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from './cn';
+import { useScrub } from './scrub';
 
 export const fieldClass =
   'min-w-0 rounded-control border border-border-base bg-canvas px-1.5 py-0.5 text-xs text-text-primary focus:border-accent focus:outline-none';
@@ -17,7 +18,7 @@ export function formatNumber(n: number): string {
   return String(Math.round(n * 1000) / 1000);
 }
 
-function commitKeys(event: KeyboardEvent<HTMLInputElement>) {
+export function commitKeys(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') event.currentTarget.blur();
   if (event.key === 'Escape') {
     event.currentTarget.dataset.cancel = '1';
@@ -36,6 +37,8 @@ interface NumberFieldProps {
   integer?: boolean;
   className?: string;
   disabled?: boolean;
+  /** Enables click-and-drag on the field: live value while dragging (`step` per pixel, default 0.01). */
+  onPreview?: (value: number) => void;
 }
 
 export function clampNumber(n: number, min?: number, max?: number, integer?: boolean): number {
@@ -46,13 +49,16 @@ export function clampNumber(n: number, min?: number, max?: number, integer?: boo
 }
 
 /** Number input: parses, clamps and commits on Enter / blur. */
-export function NumberField({ value, onCommit, label, min, max, step, integer, className, disabled }: NumberFieldProps) {
+export function NumberField({ value, onCommit, label, min, max, step, integer, className, disabled, onPreview }: NumberFieldProps) {
   const [text, setText] = useState(formatNumber(value));
   useEffect(() => setText(formatNumber(value)), [value]);
+  const scrub = useScrub({ value, step: step ?? 0.01, min, max, integer, onPreview: onPreview ?? (() => {}), label: `Change ${label}`, disabled: disabled || !onPreview, focusOnClick: true });
   return (
     <input
       aria-label={label}
-      className={cn(fieldClass, 'nodrag nowheel w-full font-mono', className)}
+      title={onPreview ? 'Drag left or right to change (Shift: faster, Alt: finer), or click to type' : undefined}
+      {...(onPreview ? scrub : {})}
+      className={cn(fieldClass, 'nodrag nowheel w-full font-mono', onPreview && 'cursor-ew-resize focus:cursor-text', className)}
       inputMode="decimal"
       value={text}
       step={step}
@@ -96,26 +102,9 @@ export function ScrubLabel({
   integer?: boolean;
   onPreview: (v: number) => void;
 }) {
-  const start = useRef<{ x: number; v: number } | null>(null);
+  const scrub = useScrub({ value, step, min, max, integer, onPreview });
   return (
-    <span
-      className="cursor-ew-resize select-none truncate text-[11px] text-text-secondary"
-      title="Drag to change"
-      onPointerDown={(e) => {
-        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-        start.current = { x: e.clientX, v: value };
-        useDocumentStore.getState().beginEdit('Scrub value');
-      }}
-      onPointerMove={(e) => {
-        if (!start.current) return;
-        const dx = e.clientX - start.current.x;
-        onPreview(clampNumber(start.current.v + dx * step * (e.shiftKey ? 10 : 1), min, max, integer));
-      }}
-      onPointerUp={() => {
-        start.current = null;
-        useDocumentStore.getState().commitEdit();
-      }}
-    >
+    <span className="cursor-ew-resize select-none truncate text-[11px] text-text-secondary" title="Drag to change" {...scrub}>
       {children}
     </span>
   );

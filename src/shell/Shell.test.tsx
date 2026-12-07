@@ -303,7 +303,7 @@ describe('Shell', () => {
     expect(screen.queryByText(/schema v—/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /3D/ }));
     expect(screen.queryByText(/viewport3d/)).not.toBeInTheDocument();
-    expect(screen.getByText(/the 3d viewport tools are in the toolbar/)).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary', { name: 'Presets' })).getByText(/Open or create a project to use presets/)).toBeInTheDocument();
   });
 
   it('the right dock tabs expose the active tab', async () => {

@@ -38,7 +38,7 @@ import {
 import { useViewportView, type CameraPreset } from './viewportView';
 
 const GEOMETRIES: GeometryType[] = ['box', 'sphere', 'plane', 'cylinder', 'cone', 'torus'];
-const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere'];
+const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere', 'area'];
 
 const TOOLS: { id: TransformTool; label: string; icon: typeof Move3d }[] = [
   { id: 'select', label: 'Select (Q)', icon: MousePointer2 },

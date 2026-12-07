@@ -237,6 +237,9 @@ const ELEMENT_TYPES = ['section', 'container', 'heading', 'text', 'image', 'butt
 const OBJECT_KINDS = ['mesh', 'model', 'group', 'camera', 'light', 'text'];
 const GEOMETRY_TYPES = ['box', 'sphere', 'plane', 'cylinder', 'cone', 'torus'];
 const LIGHT_TYPES = ['directional', 'point', 'spot', 'ambient', 'hemisphere'];
+/** v2 adds the area light (Lighting & Glow library). */
+const V2_LIGHT_TYPES = [...LIGHT_TYPES, 'area'];
+const PATTERN_KINDS = ['dots', 'grid', 'lines'];
 const ASSET_KINDS = ['image', 'model'];
 const INTERPOLATION_IDS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'cubic-in', 'cubic-out', 'cubic-in-out', 'step'];
 const XY = ['x', 'y'] as const;
@@ -262,6 +265,22 @@ function idList(c: Checker, obj: Rec, key: string, path: string) {
 
 function nullableString(c: Checker, obj: Rec, key: string, path: string) {
   if (obj[key] !== null && typeof obj[key] !== 'string') c.fail(`${path}.${key}`, 'a string or null');
+}
+
+/* Optional fields (Lighting & Glow): absent is fine; present must be well-formed. */
+function optNumber(c: Checker, obj: Rec, key: string, path: string) {
+  if (obj[key] !== undefined) c.number(obj, key, path);
+}
+
+function optNullableString(c: Checker, obj: Rec, key: string, path: string) {
+  if (obj[key] !== undefined) nullableString(c, obj, key, path);
+}
+
+/** Optional, nullable record: returns it when present and an object. */
+function optNullableRecord(c: Checker, obj: Rec, key: string, path: string): Rec | null {
+  const v = obj[key];
+  if (v === undefined || v === null) return null;
+  return c.record(v, `${path}.${key}`) ? v : null;
 }
 
 /**
@@ -350,11 +369,21 @@ export function assertValidStructure(doc: unknown): ProjectDocument {
         nullableString(c, m, 'normalMap', mp);
         c.vector(m, 'uvRepeat', mp, XY);
         c.vector(m, 'uvOffset', mp, XY);
+        optNullableString(c, m, 'lightMap', mp);
+        optNumber(c, m, 'lightMapIntensity', mp);
+        const pattern = optNullableRecord(c, m, 'emissivePattern', mp);
+        if (pattern) {
+          oneOf(c, pattern, 'kind', `${mp}.emissivePattern`, PATTERN_KINDS);
+          for (const k of ['count', 'size']) c.number(pattern, k, `${mp}.emissivePattern`);
+        }
+        const reflection = optNullableRecord(c, m, 'reflection', mp);
+        if (reflection) for (const k of ['strength', 'resolution']) c.number(reflection, k, `${mp}.reflection`);
       }
       if (o.kind === 'light' && c.record(o.light, `${p}.light`)) {
-        oneOf(c, o.light, 'type', `${p}.light`, LIGHT_TYPES);
+        oneOf(c, o.light, 'type', `${p}.light`, V2_LIGHT_TYPES);
         for (const k of ['color', 'groundColor']) c.string(o.light, k, `${p}.light`);
         for (const k of ['intensity', 'distance', 'angle', 'penumbra', 'decay']) c.number(o.light, k, `${p}.light`);
+        for (const k of ['width', 'height']) optNumber(c, o.light, k, `${p}.light`);
       }
       if (o.kind === 'camera' && c.record(o.camera, `${p}.camera`)) {
         oneOf(c, o.camera, 'projection', `${p}.camera`, ['perspective', 'orthographic']);
@@ -378,7 +407,11 @@ export function assertValidStructure(doc: unknown): ProjectDocument {
         c.string(env.fog, 'color', 'scene.environment.fog');
         c.number(env.fog, 'near', 'scene.environment.fog');
         c.number(env.fog, 'far', 'scene.environment.fog');
+        if (env.fog.mode !== undefined) oneOf(c, env.fog, 'mode', 'scene.environment.fog', ['linear', 'exp2']);
+        for (const k of ['density', 'heightFalloff', 'heightBase']) optNumber(c, env.fog, k, 'scene.environment.fog');
       }
+      const bloom = optNullableRecord(c, env, 'bloom', 'scene.environment');
+      if (bloom) for (const k of ['strength', 'threshold', 'radius']) c.number(bloom, k, 'scene.environment.bloom');
     }
   }
 
@@ -513,7 +546,7 @@ export function findReferenceIssues(doc: ProjectDocument): ReferenceIssue[] {
   // Asset references.
   const assetIds = new Set(doc.assets.map((a) => a.id));
   doc.scene.objects.forEach((obj, i) => {
-    const refs = [obj.model?.assetId, obj.material?.map, obj.material?.normalMap].filter((v): v is string => !!v);
+    const refs = [obj.model?.assetId, obj.material?.map, obj.material?.normalMap, obj.material?.lightMap].filter((v): v is string => !!v);
     for (const ref of refs) {
       if (!assetIds.has(ref)) issues.push({ path: `scene.objects[${i}]`, message: `Object “${obj.name}” uses a missing asset “${ref}”` });
     }

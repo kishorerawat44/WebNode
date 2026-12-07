@@ -2,7 +2,7 @@
 import type { ProjectDocument } from '../document/types';
 
 export interface AssetUsage {
-  kind: 'texture' | 'normalMap' | 'model' | 'element';
+  kind: 'texture' | 'normalMap' | 'lightMap' | 'model' | 'element';
   ownerId: string;
   ownerName: string;
 }
@@ -12,6 +12,7 @@ export function assetUsages(doc: ProjectDocument, assetId: string): AssetUsage[]
   for (const o of doc.scene.objects) {
     if (o.material?.map === assetId) out.push({ kind: 'texture', ownerId: o.id, ownerName: o.name });
     if (o.material?.normalMap === assetId) out.push({ kind: 'normalMap', ownerId: o.id, ownerName: o.name });
+    if (o.material?.lightMap === assetId) out.push({ kind: 'lightMap', ownerId: o.id, ownerName: o.name });
     if (o.model?.assetId === assetId) out.push({ kind: 'model', ownerId: o.id, ownerName: o.name });
   }
   for (const page of doc.website.pages) {

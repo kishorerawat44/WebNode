@@ -6,6 +6,7 @@ import { NodeProperties } from './NodeProperties';
 import { KeyframeProperties } from './KeyframeProperties';
 import { ElementPropertiesSlot, AssetPropertiesSlot } from './slots';
 import { SiteThemeSection } from '../canvas/SiteThemeSection';
+import { SceneEnvironmentSection } from './SceneEnvironmentSection';
 
 /**
  * Properties panel (§5.7) — typed editors for the current selection; every
@@ -28,6 +29,7 @@ export function PropertiesPanel() {
           </p>
         )}
       </div>
+      {document && <SceneEnvironmentSection doc={document} />}
       {document && <SiteThemeSection doc={document} />}
       </>
     );

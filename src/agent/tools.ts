@@ -73,7 +73,7 @@ const vec3: JsonSchema = {
 const id = (description: string): JsonSchema => ({ type: 'string', maxLength: 200, description });
 const color = (description: string): JsonSchema => ({ type: 'string', maxLength: 7, description: `${description} (#rrggbb)` });
 const GEOMETRIES: GeometryType[] = ['box', 'sphere', 'plane', 'cylinder', 'cone', 'torus'];
-const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere'];
+const LIGHTS: LightType[] = ['directional', 'point', 'spot', 'ambient', 'hemisphere', 'area'];
 const ELEMENT_TYPES = Object.keys(ELEMENT_LABELS) as ElementType[];
 const BREAKPOINTS: BreakpointKey[] = ['desktop', 'tablet', 'mobile'];
 
@@ -350,7 +350,7 @@ function applyTheme(doc: ProjectDocument, t: Record<string, unknown> | undefined
   if (t.accent !== undefined) theme.accent = hex(t.accent, 'accent');
 }
 
-interface ElementSpec {
+export interface ElementSpec {
   type: ElementType;
   name?: string;
   props?: Record<string, unknown>;
@@ -389,8 +389,91 @@ function buildElements(doc: ProjectDocument, page: Page, specs: readonly Element
   });
 }
 
-type MotionKind = 'spin' | 'float' | 'pulse' | 'sway' | 'pop-in' | 'rise-in';
-const OBJECT_MOTIONS: MotionKind[] = ['spin', 'float', 'pulse', 'sway', 'pop-in', 'rise-in'];
+/**
+ * Insert element trees (same spec format as build_website) into a page at
+ * `index` among the children of `parentId` (null = top level). Validates
+ * props and styles like the tools do; returns the new top-level ids.
+ * Shared with the preset library (src/presets).
+ */
+export function insertElementSpecs(doc: ProjectDocument, page: Page, specs: readonly ElementSpec[], parentId: string | null, index?: number): string[] {
+  const parent = parentId ? page.elements.find((e) => e.id === parentId) : null;
+  if (parentId && !isContainer(parent ?? undefined)) throw new ToolError('Elements can only be placed inside sections, containers, cards or navigation.');
+  const list = parent ? parent.children : page.root;
+  const before = list.length;
+  buildElements(doc, page, specs, parentId, 'elements', { count: 0, scenes: [], imagesWithoutAsset: [] });
+  const created = list.splice(before);
+  const at = index === undefined ? list.length : Math.max(0, Math.min(index, list.length));
+  list.splice(at, 0, ...created);
+  return created;
+}
+
+export type MotionKind = 'spin' | 'float' | 'pulse' | 'sway' | 'pop-in' | 'rise-in';
+export const OBJECT_MOTIONS: readonly MotionKind[] = ['spin', 'float', 'pulse', 'sway', 'pop-in', 'rise-in'];
+
+export interface MotionOptions {
+  duration?: number;
+  start?: number;
+  axis?: 'x' | 'y' | 'z';
+  amount?: number;
+}
+
+/**
+ * Ready-made timeline animation for a 3D object (the animate_object tool).
+ * Shared with the preset library. Throws ToolError when a keyframe cannot be set.
+ */
+export function applyObjectMotion(doc: ProjectDocument, obj: SceneObject, motion: MotionKind, o: MotionOptions = {}) {
+  const entrance = motion === 'pop-in' || motion === 'rise-in';
+  const start = o.start ?? 0;
+  const duration = o.duration ?? (entrance ? 1.2 : Math.max(1, doc.animations.duration));
+  const end = start + duration;
+  const mid = start + duration / 2;
+  const amount = o.amount;
+  const keys: [string, number, number, Interpolation][] = [];
+  switch (motion) {
+    case 'spin': {
+      const axis = o.axis ?? 'y';
+      const p = `rotation.${axis}`;
+      const base = obj.rotation[axis];
+      keys.push([p, start, base, 'linear'], [p, end, base + (amount ?? 1) * 2 * Math.PI, 'linear']);
+      break;
+    }
+    case 'float': {
+      const base = obj.position.y;
+      keys.push(['position.y', start, base, 'ease-in-out'], ['position.y', mid, base + (amount ?? 0.3), 'ease-in-out'], ['position.y', end, base, 'ease-in-out']);
+      break;
+    }
+    case 'pulse': {
+      const base = obj.scale.x;
+      keys.push(['scale.uniform', start, base, 'ease-in-out'], ['scale.uniform', mid, base * (1 + (amount ?? 0.15)), 'ease-in-out'], ['scale.uniform', end, base, 'ease-in-out']);
+      break;
+    }
+    case 'sway': {
+      const axis = o.axis ?? 'z';
+      const p = `rotation.${axis}`;
+      const base = obj.rotation[axis];
+      const d = (amount ?? 10) * DEG;
+      keys.push([p, start, base, 'ease-in-out'], [p, start + duration / 4, base + d, 'ease-in-out'], [p, start + (3 * duration) / 4, base - d, 'ease-in-out'], [p, end, base, 'ease-in-out']);
+      break;
+    }
+    case 'pop-in': {
+      const base = obj.scale.x;
+      keys.push(['scale.uniform', start, 0.001, 'ease-out'], ['scale.uniform', end, base, 'ease-out']);
+      break;
+    }
+    case 'rise-in': {
+      const base = obj.position.y;
+      keys.push(['position.y', start, base - (amount ?? 1), 'ease-out'], ['position.y', end, base, 'ease-out']);
+      break;
+    }
+  }
+  for (const [prop, time, value, easing] of keys) {
+    if (!setKeyframe(doc, obj.id, prop, time, value, easing)) throw new ToolError(`Cannot animate ${prop} on “${obj.name}” (wrong property for this object, or the track is locked).`);
+  }
+  if (end > doc.animations.duration) doc.animations.duration = Math.ceil(end * 100) / 100;
+  if (!entrance) doc.animations.loop = true;
+  doc.animations.autoplay = true;
+  return { start, end, keyframes: keys.length };
+}
 
 const SITE_TOOLS: AgentTool[] = [
   {
@@ -481,7 +564,7 @@ const SITE_TOOLS: AgentTool[] = [
       type: 'object',
       properties: {
         objectId: id('Scene object id'),
-        motion: { type: 'string', enum: OBJECT_MOTIONS },
+        motion: { type: 'string', enum: [...OBJECT_MOTIONS] },
         duration: { type: 'number', minimum: 0.2, maximum: 120, description: 'Seconds (default: timeline duration, or 1.2 s for pop-in/rise-in)' },
         start: { type: 'number', minimum: 0, maximum: 3600, description: 'Start time in seconds (default 0)' },
         axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'spin/sway axis (default y for spin, z for sway)' },
@@ -494,57 +577,8 @@ const SITE_TOOLS: AgentTool[] = [
     run: (doc, a) => {
       const obj = object(doc, a.objectId);
       const motion = a.motion as MotionKind;
-      const entrance = motion === 'pop-in' || motion === 'rise-in';
-      const start = (a.start as number | undefined) ?? 0;
-      const duration = (a.duration as number | undefined) ?? (entrance ? 1.2 : Math.max(1, doc.animations.duration));
-      const end = start + duration;
-      const mid = start + duration / 2;
-      const amount = a.amount as number | undefined;
-      const keys: [string, number, number, Interpolation][] = [];
-      switch (motion) {
-        case 'spin': {
-          const axis = (a.axis as string) ?? 'y';
-          const p = `rotation.${axis}`;
-          const base = obj.rotation[axis as 'x' | 'y' | 'z'];
-          keys.push([p, start, base, 'linear'], [p, end, base + (amount ?? 1) * 2 * Math.PI, 'linear']);
-          break;
-        }
-        case 'float': {
-          const base = obj.position.y;
-          keys.push(['position.y', start, base, 'ease-in-out'], ['position.y', mid, base + (amount ?? 0.3), 'ease-in-out'], ['position.y', end, base, 'ease-in-out']);
-          break;
-        }
-        case 'pulse': {
-          const base = obj.scale.x;
-          keys.push(['scale.uniform', start, base, 'ease-in-out'], ['scale.uniform', mid, base * (1 + (amount ?? 0.15)), 'ease-in-out'], ['scale.uniform', end, base, 'ease-in-out']);
-          break;
-        }
-        case 'sway': {
-          const axis = (a.axis as string) ?? 'z';
-          const p = `rotation.${axis}`;
-          const base = obj.rotation[axis as 'x' | 'y' | 'z'];
-          const d = (amount ?? 10) * DEG;
-          keys.push([p, start, base, 'ease-in-out'], [p, start + duration / 4, base + d, 'ease-in-out'], [p, start + (3 * duration) / 4, base - d, 'ease-in-out'], [p, end, base, 'ease-in-out']);
-          break;
-        }
-        case 'pop-in': {
-          const base = obj.scale.x;
-          keys.push(['scale.uniform', start, 0.001, 'ease-out'], ['scale.uniform', end, base, 'ease-out']);
-          break;
-        }
-        case 'rise-in': {
-          const base = obj.position.y;
-          keys.push(['position.y', start, base - (amount ?? 1), 'ease-out'], ['position.y', end, base, 'ease-out']);
-          break;
-        }
-      }
-      for (const [prop, time, value, easing] of keys) {
-        if (!setKeyframe(doc, obj.id, prop, time, value, easing)) throw new ToolError(`Cannot animate ${prop} on “${obj.name}” (wrong property for this object, or the track is locked).`);
-      }
-      if (end > doc.animations.duration) doc.animations.duration = Math.ceil(end * 100) / 100;
-      if (!entrance) doc.animations.loop = true;
-      doc.animations.autoplay = true;
-      return { message: `“${obj.name}” ${motion} ${start}s–${round(end, 2)}s.`, keyframes: keys.length, timeline: { duration: doc.animations.duration, loop: doc.animations.loop, autoplay: true } };
+      const r = applyObjectMotion(doc, obj, motion, { duration: a.duration as number | undefined, start: a.start as number | undefined, axis: a.axis as 'x' | 'y' | 'z' | undefined, amount: a.amount as number | undefined });
+      return { message: `“${obj.name}” ${motion} ${r.start}s–${round(r.end, 2)}s.`, keyframes: r.keyframes, timeline: { duration: doc.animations.duration, loop: doc.animations.loop, autoplay: true } };
     },
   },
   {
@@ -849,8 +883,18 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
   {
     name: 'set_scene_settings',
     title: 'Scene settings',
-    description: 'Set the active camera (used by preview/export) and/or the scene background colour.',
-    inputSchema: { type: 'object', properties: { activeCameraId: id('Camera object id'), background: color('Background colour') }, additionalProperties: false },
+    description: 'Set the active camera (used by preview/export), the scene background colour, glow (bloom) and soft fog.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        activeCameraId: id('Camera object id'),
+        background: color('Background colour'),
+        glow: { type: 'number', minimum: 0, maximum: 3, description: 'Glow (bloom) strength; bright/emissive parts glow. 0 turns glow off.' },
+        fogDensity: { type: 'number', minimum: 0, maximum: 1, description: 'Soft fog density (typical 0.02–0.1). 0 turns fog off. Fog uses the background colour.' },
+        fogHeight: { type: 'number', minimum: 0, maximum: 10, description: 'Height fog falloff: 0 = even fog, higher keeps fog near the ground.' },
+      },
+      additionalProperties: false,
+    },
     readOnly: false,
     run: (doc, a) => {
       if (a.activeCameraId !== undefined) {
@@ -858,8 +902,17 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
         if (cam.kind !== 'camera') throw new ToolError(`“${cam.name}” is not a camera.`);
         doc.scene.activeCameraId = cam.id;
       }
-      if (a.background !== undefined) doc.scene.environment.background = hex(a.background, 'background');
-      return { message: 'Scene settings updated.', activeCameraId: doc.scene.activeCameraId, background: doc.scene.environment.background };
+      const env = doc.scene.environment;
+      if (a.background !== undefined) env.background = hex(a.background, 'background');
+      if (typeof a.glow === 'number') env.bloom = a.glow > 0 ? { strength: a.glow, threshold: env.bloom?.threshold ?? 0.8, radius: env.bloom?.radius ?? 0.4 } : null;
+      if (typeof a.fogDensity === 'number') {
+        env.fog = a.fogDensity > 0 ? { color: env.background, near: env.fog?.near ?? 8, far: env.fog?.far ?? 40, ...env.fog, mode: 'exp2', density: a.fogDensity } : null;
+      }
+      if (typeof a.fogHeight === 'number') {
+        if (!env.fog) throw new ToolError('Turn fog on (fogDensity > 0) before setting fogHeight.');
+        env.fog.heightFalloff = a.fogHeight;
+      }
+      return { message: 'Scene settings updated.', activeCameraId: doc.scene.activeCameraId, background: env.background, glow: env.bloom ?? null, fog: env.fog };
     },
   },
 
@@ -1089,6 +1142,23 @@ export function findTool(name: string): AgentTool | undefined {
 }
 
 /** Run one tool. Never throws; failures come back as `{ ok: false }`. */
+/**
+ * Run `mutate` on a copy of `doc`; the copy must pass full document
+ * validation and add no broken references, otherwise the error is thrown
+ * and `doc` is untouched. Returns the new document. Used by runTool and
+ * the preset library.
+ */
+export function applyValidated<T>(doc: ProjectDocument, mutate: (draft: ProjectDocument) => T): { doc: ProjectDocument; result: T } {
+  const draft = structuredClone(doc);
+  const before = new Set(findReferenceIssues(doc).map((i) => `${i.path}|${i.message}`));
+  const result = mutate(draft);
+  validateDocument(draft);
+  const added = findReferenceIssues(draft).filter((i) => !before.has(`${i.path}|${i.message}`));
+  if (added.length) throw new ToolError(`The change would break the project: ${added.map((i) => i.message).join('; ')}`);
+  draft.meta.updatedAt = Date.now();
+  return { doc: draft, result };
+}
+
 export function runTool(doc: ProjectDocument, name: string, rawArgs: unknown): ToolOutcome {
   const tool = BY_NAME.get(name);
   const fail = (error: string): ToolOutcome => ({ ok: false, result: { error }, summary: error, doc, changed: false });
@@ -1100,14 +1170,8 @@ export function runTool(doc: ProjectDocument, name: string, rawArgs: unknown): T
       const result = tool.run(doc, args);
       return { ok: true, result, summary: result.message, doc, changed: false };
     }
-    const draft = structuredClone(doc);
-    const before = new Set(findReferenceIssues(doc).map((i) => `${i.path}|${i.message}`));
-    const result = tool.run(draft, args);
-    validateDocument(draft);
-    const added = findReferenceIssues(draft).filter((i) => !before.has(`${i.path}|${i.message}`));
-    if (added.length) throw new ToolError(`The change would break the project: ${added.map((i) => i.message).join('; ')}`);
-    draft.meta.updatedAt = Date.now();
-    return { ok: true, result, summary: result.message, doc: draft, changed: true };
+    const { doc: next, result } = applyValidated(doc, (draft) => tool.run(draft, args));
+    return { ok: true, result, summary: result.message, doc: next, changed: true };
   } catch (error) {
     if (error instanceof ToolError || error instanceof ArgumentError) return fail(error.message);
     return fail(`Tool failed: ${(error as Error).message}`);

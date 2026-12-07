@@ -103,16 +103,21 @@ export function defaultMaterial(color = '#8fa3ff'): Material {
 }
 
 export function defaultLight(type: LightType): LightProps {
-  return {
+  const light: LightProps = {
     type,
     color: '#ffffff',
     groundColor: '#444466',
-    intensity: type === 'ambient' ? 0.4 : type === 'hemisphere' ? 0.6 : type === 'directional' ? 1.5 : 20,
+    intensity: type === 'ambient' ? 0.4 : type === 'hemisphere' ? 0.6 : type === 'directional' ? 1.5 : type === 'area' ? 4 : 20,
     distance: 0,
     angle: Math.PI / 6,
     penumbra: 0.3,
     decay: 2,
   };
+  if (type === 'area') {
+    light.width = 2;
+    light.height = 1;
+  }
+  return light;
 }
 
 export function defaultCamera(): CameraProps {
@@ -149,6 +154,7 @@ export const LIGHT_LABELS: Readonly<Record<LightType, string>> = {
   spot: 'Spot Light',
   ambient: 'Ambient Light',
   hemisphere: 'Hemisphere Light',
+  area: 'Area Light',
 };
 
 export function createLight(type: LightType, name = LIGHT_LABELS[type], id = createId('obj')): SceneObject {
@@ -156,6 +162,11 @@ export function createLight(type: LightType, name = LIGHT_LABELS[type], id = cre
   obj.light = defaultLight(type);
   obj.castShadow = type === 'directional' || type === 'spot';
   if (type !== 'ambient' && type !== 'hemisphere') obj.position = { x: 3, y: 5, z: 4 };
+  // An area light shines along its local −Z: face it down, like a ceiling panel.
+  if (type === 'area') {
+    obj.position = { x: 0, y: 3, z: 0 };
+    obj.rotation = { x: -Math.PI / 2, y: 0, z: 0 };
+  }
   return obj;
 }
 

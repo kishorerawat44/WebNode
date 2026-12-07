@@ -39,7 +39,10 @@ export const NUMERIC_PROPERTIES: readonly PropertyDef[] = [
   { path: 'material.metalness', label: 'Metalness', group: 'Material', kinds: SHADED, min: 0, max: 1, step: 0.01 },
   { path: 'material.roughness', label: 'Roughness', group: 'Material', kinds: SHADED, min: 0, max: 1, step: 0.01 },
   { path: 'material.emissiveIntensity', label: 'Emissive intensity', group: 'Material', kinds: SHADED, min: 0, step: 0.05 },
+  { path: 'material.lightMapIntensity', label: 'Lightmap intensity', group: 'Material', kinds: ['mesh'], min: 0, step: 0.05 },
   { path: 'light.intensity', label: 'Light intensity', group: 'Light', kinds: ['light'], min: 0, step: 0.1 },
+  { path: 'light.width', label: 'Area light width', group: 'Light', kinds: ['light'], min: 0.01, step: 0.05 },
+  { path: 'light.height', label: 'Area light height', group: 'Light', kinds: ['light'], min: 0.01, step: 0.05 },
   { path: 'camera.fov', label: 'Field of view', group: 'Camera', kinds: ['camera'], min: 1, max: 179, step: 1 },
   { path: 'camera.zoom', label: 'Zoom (orthographic)', group: 'Camera', kinds: ['camera'], min: 0.01, step: 0.05 },
 ];

@@ -2,7 +2,7 @@
  * 3D viewport workspace (§5): toolbar + the WebGL canvas (lazy-loaded so
  * three.js is only fetched when the 3D editor or preview is opened).
  */
-import { lazy, Suspense, useMemo, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from 'react';
+import { lazy, Suspense, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from 'react';
 import type { PointerButton } from '../../engine/lab';
 import { Box } from 'lucide-react';
 import { useDocumentStore } from '../../core/store/documentStore';
@@ -13,6 +13,11 @@ import { deleteSelectedObjects, duplicateSelectedObjects, groupSelectedObjects }
 import { useViewportView } from './viewportView';
 import { useSessionStore } from '../../core/store/sessionStore';
 import { editorRuntime } from '../../runtime/editorRuntime';
+import { useToastStore } from '../../core/store/toastStore';
+import { interactionTargets } from '../../presets/library';
+import { droppedPreset, insertInteractionPreset, insertLightingPreset, insertScenePreset, isPresetDrag, selectedInteractionTarget } from '../../presets/presetActions';
+import { probeDrop } from './viewportDrop';
+import { cn } from '../../ui/cn';
 
 const ViewportCanvas = lazy(() => import('./ViewportCanvas'));
 
@@ -79,7 +84,36 @@ export function onViewportKey(e: KeyboardEvent<HTMLElement>): void {
   }
 }
 
+/**
+ * Preset drops (docs/PRESETS.md): 3D presets land on the ground under the
+ * cursor (the origin without WebGL); interactions attach to the object
+ * under the cursor (the selected object without WebGL).
+ */
+export function dropPresetInViewport(dt: DataTransfer, clientX: number, clientY: number): void {
+  const preset = droppedPreset(dt, ['object3d', 'lighting', 'interaction']);
+  const doc = useDocumentStore.getState().document;
+  if (!preset || !doc) return;
+  const hit = probeDrop(clientX, clientY);
+  if (preset.kind === 'object3d') {
+    insertScenePreset(preset.id, hit?.ground ?? undefined);
+    return;
+  }
+  if (preset.kind === 'lighting') {
+    insertLightingPreset(preset.id, hit?.ground ?? undefined);
+    return;
+  }
+  if (preset.kind !== 'interaction') return;
+  const valid = interactionTargets(doc, preset.id);
+  const target = hit ? hit.objectIds.find((id) => valid.includes(id)) : selectedInteractionTarget(preset.id);
+  if (target) insertInteractionPreset(preset.id, target);
+  else {
+    const what = preset.target === 'camera' ? 'a camera (use the node graph or select it and click +)' : preset.target === 'mesh' ? 'a mesh or 3D text' : 'a 3D object';
+    useToastStore.getState().push('info', `Drop “${preset.label}” onto ${what}.`);
+  }
+}
+
 export function Viewport3D() {
+  const [dropping, setDropping] = useState(false);
   const hasDocument = useDocumentStore((s) => s.document !== null);
   const webgl = useMemo(() => hasWebGL2(), []);
   if (!hasDocument) {
@@ -91,8 +125,23 @@ export function Viewport3D() {
     <div className="flex h-full min-h-0 flex-col" data-testid="viewport-3d">
       <ViewportToolbar />
       <div
-        className="relative min-h-0 flex-1 outline-none"
+        className={cn('relative min-h-0 flex-1 outline-none', dropping && 'ring-2 ring-inset ring-accent')}
         tabIndex={0}
+        onDragOver={(e: DragEvent) => {
+          if (!isPresetDrag(e.dataTransfer)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          setDropping(true);
+        }}
+        onDragLeave={(e: DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+        }}
+        onDrop={(e: DragEvent) => {
+          setDropping(false);
+          if (!isPresetDrag(e.dataTransfer)) return;
+          e.preventDefault();
+          dropPresetInViewport(e.dataTransfer, e.clientX, e.clientY);
+        }}
         onKeyDown={onViewportKey}
         onKeyUp={playInput.keyUp}
         onPointerDown={playInput.pointerDown}

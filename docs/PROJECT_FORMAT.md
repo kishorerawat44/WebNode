@@ -33,6 +33,7 @@ What the document does **not** contain:
 
 - v0 (no `schemaVersion`) → v1: fills in the v1 structure and keeps every stored value.
 - v1 → v2: adds pages and elements, unified scene objects (cameras and lights become objects), materials, assets, timeline settings, graph comments and export settings.
+- v2 → v3: the Lighting & Glow library (`docs/LIGHTING.md`). Every new field is optional, so only `schemaVersion` changes: lightmap, emissive pattern, reflection, area light size, fog mode / height fog and glow. The bump makes older builds refuse v3 files instead of silently dropping the lighting data.
 
 All migrations are pure, deterministic and idempotent. They never mutate their input and they preserve ids. v1 data is kept under `extra.v1`. Tests are in `src/core/document/migration.test.ts`.
 

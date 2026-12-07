@@ -1,5 +1,5 @@
 /** 3D editor commands (document edits are undoable; selection is shared). */
-import type { GeometryType, LightType, SceneObject, Vec3 } from '../../core/document/types';
+import type { GeometryType, LightType, ProjectDocument, SceneObject, Vec3 } from '../../core/document/types';
 import { createCamera, createGroup, createLight, createMesh, createText } from '../../core/document/factory';
 import { findObject } from '../../core/document/queries';
 import { useDocumentStore } from '../../core/store/documentStore';
@@ -105,6 +105,35 @@ export function previewObjectProp(id: string, path: string, value: unknown): voi
   useDocumentStore.getState().previewEdit((doc) => void setObjectValue(doc, id, path, value));
 }
 
+/**
+ * Scale with X/Y/Z locked together: `axis` becomes `value` and the other
+ * axes follow by the same ratio (all become `value` when the axis was 0).
+ */
+export function lockedScale(scale: Vec3, axis: 'x' | 'y' | 'z', value: number): Vec3 {
+  const r = (n: number) => Math.round(n * 1e5) / 1e5;
+  const old = scale[axis];
+  if (old === 0) return { x: value, y: value, z: value };
+  const k = value / old;
+  return { x: r(scale.x * k), y: r(scale.y * k), z: r(scale.z * k), [axis]: value };
+}
+
+function writeLockedScale(doc: ProjectDocument, id: string, axis: 'x' | 'y' | 'z', value: number): void {
+  const obj = doc.scene.objects.find((o) => o.id === id);
+  if (!obj) return;
+  const next = lockedScale(obj.scale, axis, value);
+  for (const a of ['x', 'y', 'z'] as const) setObjectValue(doc, id, `scale.${a}`, next[a]);
+}
+
+/** Set one scale axis with the scale lock on (one undo step). */
+export function setLockedScale(id: string, axis: 'x' | 'y' | 'z', value: number): void {
+  useDocumentStore.getState().updateDocument((doc) => writeLockedScale(doc, id, axis, value));
+}
+
+/** Live version for scrubbing (inside a beginEdit/commitEdit gesture). */
+export function previewLockedScale(id: string, axis: 'x' | 'y' | 'z', value: number): void {
+  useDocumentStore.getState().previewEdit((doc) => writeLockedScale(doc, id, axis, value));
+}
+
 export function setParent(id: string, parent: string | null): boolean {
   let ok = false;
   useDocumentStore.getState().updateDocument((doc) => {
@@ -130,4 +159,29 @@ export function previewTransform(id: string, t: { position: Vec3; rotation: Vec3
     o.rotation = v(t.rotation);
     o.scale = v(t.scale);
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Scene environment (background, fog, glow — Lighting & Glow library) */
+/* ------------------------------------------------------------------ */
+
+function writeEnv(doc: ProjectDocument, path: string, value: unknown): void {
+  const keys = path.split('.');
+  let target = doc.scene.environment as unknown as Record<string, unknown>;
+  for (const k of keys.slice(0, -1)) {
+    const next = target[k];
+    if (!next || typeof next !== 'object') return;
+    target = next as Record<string, unknown>;
+  }
+  target[keys[keys.length - 1]] = value;
+}
+
+/** Set an environment value by path ("fog.near", "bloom", …) as one undo step. */
+export function setEnvironmentValue(path: string, value: unknown): void {
+  useDocumentStore.getState().updateDocument((doc) => writeEnv(doc, path, value));
+}
+
+/** Live version for scrubbing (inside a beginEdit/commitEdit gesture). */
+export function previewEnvironmentValue(path: string, value: unknown): void {
+  useDocumentStore.getState().previewEdit((doc) => writeEnv(doc, path, value));
 }
